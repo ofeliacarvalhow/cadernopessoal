@@ -1,5 +1,6 @@
 "use client";
 
+import { errMsg } from "@/lib/errors";
 import { useEffect, useState } from "react";
 import { usePlayer } from "@/lib/player";
 import {
@@ -37,7 +38,7 @@ export function Spotify() {
     try {
       setMine(await myPlaylists());
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
+      setErr(errMsg(e));
     } finally {
       setLoading(false);
     }
@@ -72,7 +73,7 @@ export function Spotify() {
       try {
         await playContext(st.deviceId, link);
       } catch (e) {
-        toast(e instanceof Error ? e.message : "Não tocou.", "erro");
+        toast(errMsg(e, "Não tocou."), "erro");
         st.set({ mode: "embed" });
       }
     }

@@ -167,3 +167,13 @@ create policy "memorias da dona" on storage.objects for all to authenticated
     and (storage.foldername(name))[1] = auth.uid()::text
     and public.is_owner()
   );
+
+-- ───────────────────────── permissões de acesso
+-- Projetos novos do Supabase não liberam tabelas automaticamente. A conta logada
+-- (papel "authenticated") recebe acesso às tabelas, e o RLS acima continua
+-- deixando passar só as linhas da dona. Visitantes sem login (papel "anon") não recebem nada.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on
+  public.groups, public.tasks, public.day_notes, public.photos,
+  public.playlists, public.profiles, public.google_tokens
+to authenticated;

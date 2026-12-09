@@ -1,5 +1,6 @@
 "use client";
 
+import { errMsg } from "@/lib/errors";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEMO } from "@/lib/config";
 import { fmt, longDay, todayStr, ymd } from "@/lib/dates";
@@ -101,7 +102,7 @@ export function Memorias() {
     } catch (e) {
       setStatus(null);
       if (win && !win.closed) win.close();
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = errMsg(e);
       if (msg !== "Cancelado.") useStore.getState().toast(msg, "erro");
     }
   };
@@ -302,7 +303,7 @@ function Review({ queue, setQueue }: { queue: Pending[]; setQueue: (f: (q: Pendi
         if (it.preview) URL.revokeObjectURL(it.preview);
         setQueue((q) => q.filter((x) => x.key !== it.key));
       } catch (e) {
-        st.toast(`Não salvou uma foto: ${e instanceof Error ? e.message : e}`, "erro");
+        st.toast(`Não salvou uma foto: ${errMsg(e)}`, "erro");
       }
     }
     setSaving(null);

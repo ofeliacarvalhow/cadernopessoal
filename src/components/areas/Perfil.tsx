@@ -1,5 +1,6 @@
 "use client";
 
+import { errMsg } from "@/lib/errors";
 import { useRef, useState } from "react";
 import { DEMO } from "@/lib/config";
 import { compressImage } from "@/lib/image";
@@ -50,7 +51,7 @@ export function Perfil() {
       await setAvatar(full);
       toast("Foto atualizada.");
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Não enviou.", "erro");
+      toast(errMsg(e, "Não enviou."), "erro");
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = "";

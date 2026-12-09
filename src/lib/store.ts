@@ -1,5 +1,6 @@
 "use client";
 
+import { errMsg } from "@/lib/errors";
 import { create } from "zustand";
 import { DemoBackend, SupabaseBackend, type Backend, type Table } from "./backend";
 import { learnChoice, forgetGroup } from "./classifier";
@@ -148,7 +149,7 @@ export const getBackend = () => backend;
 /** grava em segundo plano; erro vira aviso na tela */
 function persist(fn: () => Promise<void>) {
   fn().catch((e: unknown) => {
-    const msg = e instanceof Error ? e.message : String(e);
+    const msg = errMsg(e);
     useStore.getState().toast(`Não salvou: ${msg}`, "erro");
   });
 }
@@ -232,7 +233,7 @@ export const useStore = create<State>((set, get) => ({
       });
       await get().refreshUrls();
     } catch (e) {
-      set({ phase: "error", bootError: e instanceof Error ? e.message : String(e) });
+      set({ phase: "error", bootError: errMsg(e) });
     }
   },
 

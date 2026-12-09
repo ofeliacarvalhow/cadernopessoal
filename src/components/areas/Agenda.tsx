@@ -1,5 +1,6 @@
 "use client";
 
+import { errMsg } from "@/lib/errors";
 import { useEffect, useState } from "react";
 import { DEMO } from "@/lib/config";
 import { fmt, todayStr } from "@/lib/dates";
@@ -26,7 +27,7 @@ export function Agenda() {
       const msg = await syncGoogleCalendar({ full });
       toast(msg);
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Falhou.", "erro");
+      toast(errMsg(e, "Falhou."), "erro");
     } finally {
       setBusy(false);
     }
@@ -148,7 +149,7 @@ function CalendarPicker() {
     try {
       setCals(await listCalendars());
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
+      setErr(errMsg(e));
     }
   };
   useEffect(() => {

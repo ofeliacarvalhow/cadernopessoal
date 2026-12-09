@@ -1,5 +1,6 @@
 "use client";
 
+import { errMsg } from "@/lib/errors";
 import { useEffect, useState } from "react";
 import { RECURRENCE_LABEL, fmt, longDay } from "@/lib/dates";
 import { useStore } from "@/lib/store";
@@ -252,7 +253,7 @@ function CalendarChoice({ task }: { task: Task }) {
                 await moveToCalendar(task.id, e.target.value);
                 useStore.getState().toast(`Agora em: ${label(e.target.value)}`);
               } catch (err) {
-                useStore.getState().toast(err instanceof Error ? err.message : "Não mudou de agenda.", "erro");
+                useStore.getState().toast(errMsg(err, "Não mudou de agenda."), "erro");
               } finally {
                 setBusy(false);
               }

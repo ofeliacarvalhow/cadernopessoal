@@ -1,5 +1,6 @@
 "use client";
 
+import { errMsg } from "@/lib/errors";
 import { useEffect, useState } from "react";
 import { spotifyHandleCallback } from "@/lib/spotify";
 
@@ -17,7 +18,7 @@ export default function SpotifyCallback() {
     spotifyHandleCallback(code)
       .then(() => window.location.replace("/#spotify"))
       .catch((e) => {
-        setMsg(e instanceof Error ? e.message : "Falhou.");
+        setMsg(errMsg(e, "Falhou."));
         setTimeout(() => window.location.replace("/#spotify"), 2500);
       });
   }, []);

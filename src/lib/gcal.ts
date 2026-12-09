@@ -7,6 +7,7 @@
 //   antes de inserir procuramos um evento com esse id;
 // - um mesmo evento visto em duas agendas (convite) entra uma vez só, pelo iCalUID.
 
+import { errMsg } from "@/lib/errors";
 import { suggestGroup } from "./classifier";
 import { addDaysStr, addMinutes, pad, ymd } from "./dates";
 import { gfetch, GoogleAuthError } from "./google";
@@ -294,7 +295,7 @@ export async function syncGoogleCalendar(opts: { full?: boolean } = {}): Promise
     useStore.getState().setGcalStatus({ state: "ok", msg });
     return msg;
   } catch (e) {
-    const msg = e instanceof GoogleAuthError ? e.message : e instanceof Error ? e.message : String(e);
+    const msg = errMsg(e);
     useStore.getState().setGcalStatus({ state: "erro", msg });
     throw e;
   } finally {

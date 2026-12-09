@@ -1,5 +1,6 @@
 "use client";
 
+import { errMsg } from "@/lib/errors";
 import { useEffect, useState } from "react";
 import { usePlayer } from "@/lib/player";
 import { embedUrl, getPlayer, playContext, spotifyConfigured, spotifyConnected, startPlayer } from "@/lib/spotify";
@@ -35,7 +36,7 @@ export function MusicBar({ onOpenSpotify }: { onOpenSpotify: () => void }) {
       try {
         await playContext(pl.deviceId!, p.url);
       } catch (e) {
-        useStore.getState().toast(e instanceof Error ? e.message : "Não tocou.", "erro");
+        useStore.getState().toast(errMsg(e, "Não tocou."), "erro");
         usePlayer.getState().set({ mode: "embed" });
       }
     }
