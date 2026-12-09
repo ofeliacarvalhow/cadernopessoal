@@ -1,0 +1,83 @@
+export type Recurrence = "none" | "daily" | "weekdays" | "weekly" | "monthly" | "yearly";
+
+export interface Group {
+  id: string;
+  name: string;
+  color: string;
+  position: number;
+  createdAt: string;
+}
+
+export interface Task {
+  id: string;
+  kind: "task" | "event";
+  title: string;
+  description: string;
+  groupId: string | null;
+  /** YYYY-MM-DD, horário local */
+  date: string | null;
+  /** HH:MM */
+  startTime: string | null;
+  endTime: string | null;
+  /** para compromissos de vários dias (inclusivo) */
+  endDate: string | null;
+  recurrence: Recurrence;
+  done: boolean;
+  doneAt: string | null;
+  howItWent: string;
+  deletedAt: string | null;
+  gcalId: string | null;
+  gcalEtag: string | null;
+  /** igual a updatedAt quando a versão local já foi enviada ao Google */
+  gcalSyncedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DayNote {
+  date: string;
+  text: string;
+  updatedAt: string;
+}
+
+export interface Photo {
+  id: string;
+  date: string;
+  caption: string;
+  path: string;
+  thumbPath: string;
+  takenAt: string | null;
+  source: "upload" | "google";
+  createdAt: string;
+}
+
+export interface Playlist {
+  id: string;
+  url: string;
+  name: string;
+  position: number;
+  createdAt: string;
+}
+
+export type FontChoice = "redacao" | "letreiro" | "boletim" | "telex";
+export type BackgroundChoice = "preto" | "estudio" | "crt" | "barras" | "sinal";
+export type EffectsLevel = "desligado" | "suave" | "medio";
+
+export interface Learning {
+  /** groupId → raiz da palavra → peso */
+  counts?: Record<string, Record<string, number>>;
+}
+
+export interface Profile {
+  nick: string;
+  bio: string;
+  avatarPath: string | null;
+  font: FontChoice;
+  background: BackgroundChoice;
+  effects: EffectsLevel;
+  learning: Learning;
+  gcalSyncToken: string | null;
+  gcalLastSync: string | null;
+}
+
+export type AreaId = "pauta" | "calendario" | "agenda" | "arquivo" | "memorias" | "spotify" | "perfil";
