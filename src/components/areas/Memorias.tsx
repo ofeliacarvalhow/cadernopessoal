@@ -133,7 +133,7 @@ export function Memorias() {
         }
       />
       <p className="mt-2 text-sm text-muted">
-        Você escolhe só as imagens que entram. Cada uma vira uma cópia de 1600 px em WebP mais uma miniatura, sem localização e sem o original.
+        Você escolhe só as imagens que entram, do Google Fotos da conta com que entrou no site. Cada uma vira uma cópia de 1600 px em WebP mais uma miniatura, sem localização e sem o original.
         {DEMO && " No modo demonstração as fotos ficam só neste navegador."}
       </p>
 

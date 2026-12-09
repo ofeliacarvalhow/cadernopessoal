@@ -24,6 +24,10 @@ export const DEFAULT_PROFILE: Profile = {
   effects: "medio",
   learning: {},
   gcalSyncToken: null,
+  gcalCalendars: [],
+  gcalDefault: null,
+  gcalPrimaryId: null,
+  gcalSyncTokens: {},
   gcalLastSync: null,
 };
 
@@ -57,6 +61,8 @@ export function blankTask(p: Partial<Task> = {}): Task {
     deletedAt: null,
     gcalId: null,
     gcalEtag: null,
+    gcalCalendarId: null,
+    gcalIcalUid: null,
     gcalSyncedAt: null,
     createdAt: t,
     updatedAt: t,

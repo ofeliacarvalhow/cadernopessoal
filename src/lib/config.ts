@@ -7,6 +7,8 @@ export const DEMO = !SUPABASE_URL || !SUPABASE_ANON_KEY;
 
 export const GOOGLE_SCOPES = [
   "https://www.googleapis.com/auth/calendar.events",
+  // só para listar as agendas (inclusive a da outra conta, compartilhada com esta)
+  "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
   "https://www.googleapis.com/auth/photospicker.mediaitems.readonly",
 ].join(" ");
 

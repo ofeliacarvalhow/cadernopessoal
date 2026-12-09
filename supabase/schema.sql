@@ -128,6 +128,14 @@ create table if not exists public.google_tokens (
   updated_at timestamptz not null default now()
 );
 
+-- várias agendas do Google (para quem rodou uma versão antiga deste arquivo)
+alter table public.tasks add column if not exists gcal_calendar_id text;
+alter table public.tasks add column if not exists gcal_ical_uid text;
+alter table public.profiles add column if not exists gcal_calendars jsonb not null default '[]'::jsonb;
+alter table public.profiles add column if not exists gcal_default text;
+alter table public.profiles add column if not exists gcal_primary_id text;
+alter table public.profiles add column if not exists gcal_sync_tokens jsonb not null default '{}'::jsonb;
+
 -- ───────────────────────── Row Level Security ─────────────────────────
 do $$
 declare t text;

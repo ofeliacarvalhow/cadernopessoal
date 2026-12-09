@@ -28,6 +28,10 @@ export interface Task {
   deletedAt: string | null;
   gcalId: string | null;
   gcalEtag: string | null;
+  /** agenda do Google onde o evento mora (null = principal) */
+  gcalCalendarId: string | null;
+  /** id iCal do evento, para não importar duas vezes o mesmo evento visto em duas agendas */
+  gcalIcalUid: string | null;
   /** igual a updatedAt quando a versão local já foi enviada ao Google */
   gcalSyncedAt: string | null;
   createdAt: string;
@@ -77,6 +81,14 @@ export interface Profile {
   effects: EffectsLevel;
   learning: Learning;
   gcalSyncToken: string | null;
+  /** agendas do Google sincronizadas (ids); vazio = só a principal */
+  gcalCalendars: string[];
+  /** agenda onde caem os itens novos criados no site */
+  gcalDefault: string | null;
+  /** id real da agenda principal da conta do login */
+  gcalPrimaryId: string | null;
+  /** token de sincronização por agenda */
+  gcalSyncTokens: Record<string, string>;
   gcalLastSync: string | null;
 }
 

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { RECURRENCE_LABEL, fmt, longDay } from "@/lib/dates";
 import { useStore } from "@/lib/store";
 import type { Recurrence, Task } from "@/lib/types";
+import { DEMO } from "@/lib/config";
+import { calendarOf, defaultCalendar, knownCalendars, listCalendars, moveToCalendar, syncedCalendars } from "@/lib/gcal";
 import { Field, Sheet } from "./ui";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -213,8 +215,58 @@ export function TaskSheet() {
             salvar e fechar
           </button>
         </div>
-        {task.gcalId && <p className="label">sincronizada com o Google Agenda</p>}
+        <CalendarChoice task={task} />
       </div>
     </Sheet>
+  );
+}
+
+/** em qual agenda do Google o item fica (quando há mais de uma sincronizada) */
+function CalendarChoice({ task }: { task: Task }) {
+  const profile = useStore((s) => s.profile);
+  const [names, setNames] = useState(knownCalendars);
+  const [busy, setBusy] = useState(false);
+  const on = !DEMO && Boolean(profile.gcalLastSync);
+  const cals = syncedCalendars(profile);
+
+  useEffect(() => {
+    if (on && cals.length > 1 && !names.length) listCalendars().then(setNames).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on]);
+
+  if (!on) return null;
+  const current = task.gcalId || task.gcalCalendarId ? calendarOf(task, profile) : defaultCalendar(profile);
+  const label = (id: string) => names.find((c) => c.id === id)?.summary ?? id;
+
+  return (
+    <div className="pt-2">
+      {cals.length > 1 && task.date ? (
+        <Field label="agenda do Google">
+          <select
+            className="field"
+            value={current}
+            disabled={busy}
+            onChange={async (e) => {
+              setBusy(true);
+              try {
+                await moveToCalendar(task.id, e.target.value);
+                useStore.getState().toast(`Agora em: ${label(e.target.value)}`);
+              } catch (err) {
+                useStore.getState().toast(err instanceof Error ? err.message : "Não mudou de agenda.", "erro");
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {cals.map((id) => (
+              <option key={id} value={id}>
+                {label(id)}
+              </option>
+            ))}
+          </select>
+        </Field>
+      ) : null}
+      <p className="label mt-2">{task.gcalId ? `sincronizada · ${label(current)}` : task.date ? "vai para o Google na próxima sincronização" : "sem data: fica só aqui"}</p>
+    </div>
   );
 }
