@@ -75,7 +75,16 @@ export async function POST(req: Request) {
       if (body.kind === "video") {
         // vídeo: copia o arquivo como veio; a miniatura é um quadro do vídeo que o Google entrega
         const v = await fetch(`${base}=dv`, { headers: gh });
-        if (!v.ok) return json({ error: "O Google Fotos não entregou o vídeo. Se ele é recente, pode ainda estar sendo processado: tente de novo daqui a pouco." }, 502);
+        if (!v.ok) {
+          console.error("[photos/google] vídeo não baixou:", v.status, "status no Google:", body.processing ?? "(vazio)", body.mimeType ?? "");
+          const msg =
+            body.processing === "PROCESSING"
+              ? "O Google Fotos ainda está processando este vídeo. Tente de novo daqui a pouco."
+              : body.processing === "FAILED"
+                ? "O Google Fotos não conseguiu processar este vídeo; ele não pode ser baixado."
+                : `O Google Fotos não entregou o vídeo (erro ${v.status}). Tente de novo; o link do seletor vale por 60 minutos.`;
+          return json({ error: msg }, 502);
+        }
         const declared = Number(v.headers.get("content-length") ?? 0);
         if (declared > VIDEO_MAX) {
           await v.body?.cancel().catch(() => {});

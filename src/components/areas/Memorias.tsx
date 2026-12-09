@@ -149,11 +149,10 @@ export function Memorias() {
     setPickFor(forDay);
     try {
       const { sessionId, items } = await pickFromGooglePhotos(win, setPick, cancel.current);
-      // vídeos que o Google ainda está processando não podem ser baixados
-      const usable = items.filter((i) => i.type !== "VIDEO" || !i.processing || i.processing === "READY");
-      const waiting = items.length - usable.length;
-      if (waiting) useStore.getState().toast(`${waiting} vídeo${waiting > 1 ? "s" : ""} ainda em processamento no Google Fotos ficou de fora. Tente de novo daqui a pouco.`);
-      if (!usable.length) throw new Error(waiting ? "Os vídeos escolhidos ainda estão sendo processados pelo Google Fotos. Tente de novo daqui a pouco." : "Nada foi escolhido. Tente de novo e toque em Concluído no Google Fotos.");
+      // tenta copiar tudo: o status de processamento do Google nem sempre vem preenchido
+      // (vídeos antigos chegam como UNSPECIFIED e baixam normalmente)
+      const usable = items;
+      if (!usable.length) throw new Error("Nada foi escolhido. Tente de novo e toque em Concluído no Google Fotos.");
       const got: Pending[] = [];
       const failed: string[] = [];
       let n = 0;

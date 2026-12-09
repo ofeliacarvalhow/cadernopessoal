@@ -109,7 +109,7 @@ export async function pickFromGooglePhotos(
 }
 
 export async function importPicked(item: PickedItem, photoId: string) {
-  return call<{ path: string; thumbPath: string }>("import", { baseUrl: item.baseUrl, photoId, kind: item.type === "VIDEO" ? "video" : "photo", mimeType: item.mimeType });
+  return call<{ path: string; thumbPath: string }>("import", { baseUrl: item.baseUrl, photoId, kind: item.type === "VIDEO" ? "video" : "photo", mimeType: item.mimeType, processing: item.processing ?? null });
 }
 
 export async function closePickerSession(sessionId: string) {
