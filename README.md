@@ -68,7 +68,7 @@ Regras atuais (desde fevereiro de 2026): apps novos entram no nível *Personal/D
    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | chave anon public |
    | `GOOGLE_CLIENT_ID` | ID do cliente OAuth |
    | `GOOGLE_CLIENT_SECRET` | chave secreta do cliente OAuth |
-   | `NEXT_PUBLIC_SPOTIFY_CLIENT_ID` | Client ID do Spotify (opcional) |
+   | `NEXT_PUBLIC_SPOTIFY_CLIENT_ID` | Client ID do Spotify (opcional; só funciona se a conta dona do app no Spotify tiver Premium. Sem ela, deixe sem e use os links colados) |
 3. Faça o deploy. Abra o site, entre com o Google e autorize Agenda e Fotos.
 4. No canal **03 Google Agenda**, marque as agendas que entram, escolha o “destino” dos itens novos e clique em **ligar sincronização**.
 

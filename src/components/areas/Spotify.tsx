@@ -87,7 +87,7 @@ export function Spotify() {
     <div>
       <SectionTitle kicker="CH 06 · trilha da madrugada" title="Spotify" right={<span className={`onair text-sm ${activeP ? "" : "off"}`}>on air</span>} />
 
-      <div className="mt-6 grid lg:grid-cols-2 gap-6">
+      <div className={`mt-6 grid ${spotifyConfigured() ? "lg:grid-cols-2" : "max-w-2xl"} gap-6`}>
         {/* ───── links colados ───── */}
         <section className="space-y-4">
           <form className="panel p-4 space-y-3" onSubmit={add}>
@@ -130,6 +130,7 @@ export function Spotify() {
         </section>
 
         {/* ───── conta do Spotify ───── */}
+        {spotifyConfigured() && (
         <section className="panel p-4 h-fit">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -158,7 +159,7 @@ export function Spotify() {
             Conectar lista as suas playlists e, com Spotify Premium, toca direto aqui pelo player completo. Pelas regras atuais da API (2026), o app de
             desenvolvedor precisa de dona com Premium e aceita até 5 usuários cadastrados. Sem isso, o player incorporado continua funcionando.
           </p>
-          {!spotifyConfigured() && <p className="mt-2 text-sm text-amber">Falta NEXT_PUBLIC_SPOTIFY_CLIENT_ID (veja o README).</p>}
+
           {spotifyConfigured() && !spotifyConnected() && (
             <p className="mt-2 text-xs text-muted">
               No painel do Spotify, em Redirect URIs, este endereço precisa estar cadastrado exatamente assim:{" "}
@@ -207,6 +208,7 @@ export function Spotify() {
             </div>
           )}
         </section>
+        )}
       </div>
     </div>
   );
