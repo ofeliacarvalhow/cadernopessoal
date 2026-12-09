@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { addDaysStr, longDay, todayStr } from "@/lib/dates";
 import { useStore } from "@/lib/store";
 import { doneOnDay, doneTime, hhmm, onDay, statusOf, whenLabel } from "@/lib/tasks";
-import type { Photo } from "@/lib/types";
+import { isVideo, type Photo } from "@/lib/types";
 import { QuickAdd } from "./QuickAdd";
 import { ColorPick, DoneControls, KindToggle } from "./ItemBits";
 import { Empty, Modal , Portal } from "./ui";
@@ -133,6 +133,7 @@ export function DayBody({ date }: { date: string }) {
                     <img src={urls[p.thumbPath]} alt={p.caption || "foto"} className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
                   )}
                 </span>
+                {isVideo(p) && <span className="block mt-1 label !text-[10px]">▶ vídeo</span>}
                 {p.caption && <span className="block mt-1 text-[13px] text-muted line-clamp-2">{p.caption}</span>}
               </button>
             ))}
@@ -147,7 +148,7 @@ export function DayBody({ date }: { date: string }) {
         <textarea className="field !min-h-[140px]" placeholder="o que rolou, o que ficou na cabeça…" value={text} onChange={(e) => onText(e.target.value)} onBlur={() => setNote(date, text)} />
       </section>
 
-      {view && <PhotoViewer photo={view} onClose={() => setView(null)} />}
+      {view && <PhotoViewer photo={view} list={dayPhotos} onClose={() => setView(null)} />}
     </div>
   );
 }
@@ -171,7 +172,10 @@ export function PhotoViewer({ photo, list, onClose, editable }: { photo: Photo; 
   }, [cur.path, i]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT") return;
+      // no vídeo, as setas avançam o vídeo
+      if (tag === "VIDEO" && e.key !== "Escape") return;
       if (e.key === "Escape") (e.stopPropagation(), onClose());
       else if (e.key === "ArrowRight") go(1);
       else if (e.key === "ArrowLeft") go(-1);
@@ -188,15 +192,23 @@ export function PhotoViewer({ photo, list, onClose, editable }: { photo: Photo; 
           <span className="label">
             {cur.date.split("-").reverse().join("/")}
             {all.length > 1 && ` · ${i + 1} de ${all.length}`}
-            {!urls[cur.path] && " · carregando a foto inteira…"}
+            {isVideo(cur) ? " · vídeo" : !urls[cur.path] ? " · carregando a foto inteira…" : ""}
           </span>
           <button className="btn btn-sm" onClick={onClose}>
             fechar ✕
           </button>
         </div>
         <div className="relative flex-1 min-h-0">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          {src && <img key={cur.id} src={src} alt={cur.caption || "foto"} className="absolute inset-0 w-full h-full object-contain p-3" />}
+          {isVideo(cur) ? (
+            urls[cur.path] ? (
+              <video key={cur.id} src={urls[cur.path]} poster={urls[cur.thumbPath]} controls playsInline autoPlay className="absolute inset-0 w-full h-full object-contain p-3 bg-black" />
+            ) : (
+              <span className="absolute inset-0 grid place-items-center label">carregando o vídeo…</span>
+            )
+          ) : (
+            // eslint-disable-next-line @next/next/no-img-element
+            src && <img key={cur.id} src={src} alt={cur.caption || "foto"} className="absolute inset-0 w-full h-full object-contain p-3" />
+          )}
           {all.length > 1 && (
             <>
               <button className="absolute left-2 top-1/2 -translate-y-1/2 btn !px-3 !py-4 bg-black/60" onClick={() => go(-1)} aria-label="Foto anterior">

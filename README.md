@@ -110,6 +110,8 @@ Se o login disser "Canal privado", o e-mail usado não é o que você liberou no
 
 Visões mês (miniaturas dentro de cada dia), semana, dia e ano. No popup de um dia, "escolher no Google Fotos" abre o seletor numa janela nova e mostra o andamento no próprio popup (abrindo, esperando a escolha, copiando 3 de 10…), com cancelar e tentar de novo. As fotos entram nesse dia, ou na data de cada foto se você marcar a opção. A API do seletor do Google Fotos não permite abrir já numa data: você navega até o dia lá dentro.
 
+**Vídeos do Google Fotos** entram junto com as fotos (até 50 MB cada, o máximo do plano gratuito do Supabase) e tocam no visualizador. Para o armazenamento aceitar vídeos, rode uma vez no Supabase (SQL Editor) o trecho `update storage.buckets … where id = 'memorias';` do `supabase/schema.sql`. Vídeos que o Google ainda está processando ficam de fora até ficarem prontos.
+
 O relógio do cabeçalho usa a fonte DSEG7 Classic (SIL Open Font License, `src/fonts/DSEG-LICENSE.txt`), servida pelo próprio site.
 
 ## Rodar no computador

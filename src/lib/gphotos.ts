@@ -14,6 +14,8 @@ export interface PickedItem {
   baseUrl: string;
   mimeType: string;
   filename: string;
+  /** vídeos: READY quando o Google terminou de processar */
+  processing?: string | null;
 }
 
 const SCOPE = "https://www.googleapis.com/auth/photospicker.mediaitems.readonly";
@@ -57,7 +59,7 @@ export type PickPhase =
   | { kind: "opening" }
   | { kind: "waiting"; uri: string; blocked: boolean; since: number }
   | { kind: "reading" }
-  | { kind: "copying"; n: number; total: number };
+  | { kind: "copying"; n: number; total: number; video?: boolean };
 
 /**
  * Abre o seletor do Google Fotos; espera a escolha; devolve os itens.
@@ -107,7 +109,7 @@ export async function pickFromGooglePhotos(
 }
 
 export async function importPicked(item: PickedItem, photoId: string) {
-  return call<{ path: string; thumbPath: string }>("import", { baseUrl: item.baseUrl, photoId });
+  return call<{ path: string; thumbPath: string }>("import", { baseUrl: item.baseUrl, photoId, kind: item.type === "VIDEO" ? "video" : "photo", mimeType: item.mimeType });
 }
 
 export async function closePickerSession(sessionId: string) {

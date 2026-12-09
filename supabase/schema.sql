@@ -165,8 +165,15 @@ end $$;
 
 -- ───────────────────────── fotos privadas ─────────────────────────
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('memorias', 'memorias', false, 5242880, array['image/webp'])
+values ('memorias', 'memorias', false, 52428800, array['image/webp','video/mp4','video/quicktime','video/webm','video/3gpp','video/x-m4v'])
 on conflict (id) do update set public = false;
+
+-- vídeos nas Memórias (até 50 MB cada, o máximo do plano gratuito). Rodar este trecho
+-- sozinho também serve para um projeto que já existia:
+update storage.buckets
+   set file_size_limit = 52428800,
+       allowed_mime_types = array['image/webp','video/mp4','video/quicktime','video/webm','video/3gpp','video/x-m4v']
+ where id = 'memorias';
 
 drop policy if exists "memorias da dona" on storage.objects;
 create policy "memorias da dona" on storage.objects for all to authenticated

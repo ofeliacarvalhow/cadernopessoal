@@ -8,7 +8,15 @@ import { chooseAccount, closePickerSession, importPicked, photosAccount, pickFro
 import { compressImage, photoDate } from "@/lib/image";
 import { getBackend, uid, useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
-import type { Photo } from "@/lib/types";
+import { isVideo, type Photo } from "@/lib/types";
+
+/** "3 fotos, 1 vídeo" */
+function countLabel(list: Array<{ path: string }>) {
+  const v = list.filter(isVideo).length;
+  const f = list.length - v;
+  const parts = [f || !v ? `${f} foto${f === 1 ? "" : "s"}` : "", v ? `${v} vídeo${v === 1 ? "" : "s"}` : ""].filter(Boolean);
+  return parts.join(", ");
+}
 import { PhotoViewer } from "../DayDossier";
 import { Empty, Modal, SectionTitle, Sheet } from "../ui";
 import { YearGrid as YearMonths } from "../YearGrid";
@@ -141,16 +149,25 @@ export function Memorias() {
     setPickFor(forDay);
     try {
       const { sessionId, items } = await pickFromGooglePhotos(win, setPick, cancel.current);
-      const photosOnly = items.filter((i) => i.type !== "VIDEO");
-      if (items.length !== photosOnly.length) useStore.getState().toast("Vídeos foram ignorados; só fotos entram.");
-      if (!photosOnly.length) throw new Error("Nenhuma foto foi escolhida. Tente de novo e toque em Concluído no Google Fotos.");
+      // vídeos que o Google ainda está processando não podem ser baixados
+      const usable = items.filter((i) => i.type !== "VIDEO" || !i.processing || i.processing === "READY");
+      const waiting = items.length - usable.length;
+      if (waiting) useStore.getState().toast(`${waiting} vídeo${waiting > 1 ? "s" : ""} ainda em processamento no Google Fotos ficou de fora. Tente de novo daqui a pouco.`);
+      if (!usable.length) throw new Error(waiting ? "Os vídeos escolhidos ainda estão sendo processados pelo Google Fotos. Tente de novo daqui a pouco." : "Nada foi escolhido. Tente de novo e toque em Concluído no Google Fotos.");
       const got: Pending[] = [];
+      const failed: string[] = [];
       let n = 0;
-      for (const it of photosOnly) {
+      for (const it of usable) {
         if (cancel.current.cancelled) throw new Error("Cancelado.");
-        setPick({ kind: "copying", n: ++n, total: photosOnly.length });
+        setPick({ kind: "copying", n: ++n, total: usable.length, video: it.type === "VIDEO" });
         const id = uid();
-        const r = await importPicked(it, id);
+        let r: { path: string; thumbPath: string };
+        try {
+          r = await importPicked(it, id);
+        } catch (e) {
+          failed.push(`${it.filename || (it.type === "VIDEO" ? "vídeo" : "foto")}: ${errMsg(e)}`);
+          continue;
+        }
         const own = it.createTime ? ymd(new Date(it.createTime)) : null;
         got.push({
           key: id,
@@ -163,12 +180,14 @@ export function Memorias() {
         });
       }
       await closePickerSession(sessionId);
+      if (!got.length) throw new Error(failed[0] ?? "Nada foi copiado.");
+      if (failed.length) useStore.getState().toast(`${failed.length} item${failed.length > 1 ? "s" : ""} não entrou: ${failed[0]}`);
       if (forDay) {
         const st = useStore.getState();
         for (const g of got)
           await st.addPhoto({ id: g.uploaded!.id, date: g.date, caption: "", path: g.uploaded!.path, thumbPath: g.uploaded!.thumbPath, takenAt: g.takenAt, source: "google" });
         const elsewhere = got.filter((g) => g.date !== forDay).length;
-        st.toast(`${got.length} foto${got.length > 1 ? "s" : ""} guardada${got.length > 1 ? "s" : ""}${elsewhere ? ` (${elsewhere} em outros dias, pela data da foto)` : ""}.`);
+        st.toast(`${countLabel(got.map((g) => ({ path: g.uploaded!.path })))} guardado(s)${elsewhere ? ` (${elsewhere} em outros dias, pela data de cada um)` : ""}.`);
       } else {
         await useStore.getState().ensureUrls(got.map((g) => g.uploaded!.thumbPath));
         setQueue((q) => [...q, ...got]);
@@ -301,7 +320,7 @@ export function Memorias() {
             if (busy && pickFor === day) return;
             setDay(null);
           }}
-          kicker={`memórias · ${(byDay.get(day) ?? []).length} foto(s)`}
+          kicker={`memórias · ${countLabel(byDay.get(day) ?? [])}`}
           title={longDay(day)}
           footer={
             <>
@@ -348,6 +367,7 @@ function PhotoTiles({ list, onOpen, max = 12, big }: { list: Photo[]; onOpen: ()
             // eslint-disable-next-line @next/next/no-img-element
             <img src={urls[p.thumbPath]} alt={p.caption || "foto"} className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
           )}
+          {isVideo(p) && <PlayBadge small />}
           {i === max - 1 && list.length > max && <span className="absolute inset-0 grid place-items-center bg-black/60 mono text-sm">+{list.length - max + 1}</span>}
         </button>
       ))}
@@ -393,6 +413,7 @@ function MonthPhotos({ cursor, byDay, onDay }: { cursor: string; byDay: Map<stri
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={urls[p.thumbPath]} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
                     )}
+                    {isVideo(p) && <PlayBadge small />}
                     {k === 3 && list.length > 4 && <span className="absolute inset-0 grid place-items-center bg-black/60 mono text-[11px]">+{list.length - 3}</span>}
                   </span>
                 ))}
@@ -456,7 +477,7 @@ function PickPanel({ pick, onCancel, onRetry, onClose }: { pick: NonNullable<Pic
           {pick.kind === "opening" && "abrindo o Google Fotos…"}
           {pick.kind === "waiting" && `esperando a escolha no Google Fotos (toque em Concluído) · ${wait}s`}
           {pick.kind === "reading" && "lendo a seleção…"}
-          {pick.kind === "copying" && `copiando ${pick.n} de ${pick.total}…`}
+          {pick.kind === "copying" && `copiando ${pick.n} de ${pick.total}${pick.video ? " (vídeo, pode demorar)" : ""}…`}
         </span>
         <span className="flex gap-2">
           {pick.kind === "waiting" && (
@@ -481,6 +502,15 @@ function PickPanel({ pick, onCancel, onRetry, onClose }: { pick: NonNullable<Pic
   );
 }
 
+/** selo de vídeo sobre a miniatura */
+function PlayBadge({ small }: { small?: boolean }) {
+  return (
+    <span className={`absolute ${small ? "right-0.5 top-0.5 w-4 h-4 text-[8px]" : "right-1.5 top-1.5 w-7 h-7 text-[12px]"} grid place-items-center rounded-full bg-black/70 border border-white/60 text-white pointer-events-none`} aria-label="vídeo">
+      ▶
+    </span>
+  );
+}
+
 /** mosaico com todas as fotos do dia; clicar abre a foto inteira (e dali dá para editar e apagar) */
 function DayPhotos({ list }: { list: Photo[] }) {
   const urls = useStore((s) => s.urls);
@@ -490,7 +520,7 @@ function DayPhotos({ list }: { list: Photo[] }) {
   }, [list]);
   return (
     <>
-      <div className="label mb-2">todas as fotos do dia · clique para ver inteira</div>
+      <div className="label mb-2">tudo deste dia · clique para ver inteiro</div>
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
         {list.map((p) => (
           <button key={p.id} onClick={() => setView(p)} className="group relative aspect-square bg-panel2 overflow-hidden border border-line hover:border-glow focus-visible:border-glow" aria-label={p.caption ? `Abrir: ${p.caption}` : "Abrir a foto"}>
@@ -500,6 +530,7 @@ function DayPhotos({ list }: { list: Photo[] }) {
             ) : (
               <span className="absolute inset-0 grid place-items-center label !text-[10px]">carregando…</span>
             )}
+            {isVideo(p) && <PlayBadge />}
             {p.caption && <span className="absolute left-0 right-0 bottom-0 px-1.5 py-1 bg-black/70 text-[11px] text-left truncate">{p.caption}</span>}
           </button>
         ))}

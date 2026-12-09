@@ -51,6 +51,9 @@ export interface DayNote {
   updatedAt: string;
 }
 
+/** vídeos das Memórias são guardados como .mp4/.mov/.webm/.3gp; o resto é foto */
+export const isVideo = (p: { path: string }) => /\.(mp4|mov|webm|3gp|m4v)$/i.test(p.path);
+
 export interface Photo {
   id: string;
   date: string;

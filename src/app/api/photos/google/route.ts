@@ -4,8 +4,13 @@ import { json, userClient } from "@/lib/server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
+// vídeos passam pelo servidor (os links do Google exigem o token e não liberam o navegador)
 
 const PICKER = "https://photospicker.googleapis.com/v1";
+/** limite por vídeo: o plano gratuito do Supabase aceita arquivos de até 50 MB */
+const VIDEO_MAX = 50 * 1024 * 1024;
+const VIDEO_EXT: Record<string, string> = { "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm", "video/3gpp": "3gp", "video/x-m4v": "m4v" };
+const mb = (n: number) => `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0).replace(".", ",")} MB`;
 
 /**
  * Google Photos Picker API (só as fotos que você escolher, sem acesso à biblioteca).
@@ -50,6 +55,7 @@ export async function POST(req: Request) {
             baseUrl: m.mediaFile?.baseUrl,
             mimeType: m.mediaFile?.mimeType,
             filename: m.mediaFile?.filename,
+            processing: m.mediaFile?.mediaFileMetadata?.videoMetadata?.processingStatus ?? null,
           });
         }
         pageToken = d.nextPageToken ?? "";
@@ -65,6 +71,41 @@ export async function POST(req: Request) {
       if (!host.endsWith(".googleusercontent.com")) return json({ error: "Endereço de foto inválido." }, 400);
       const photoId: string = body.photoId;
       if (!/^[0-9a-f-]{36}$/i.test(photoId)) return json({ error: "Id inválido." }, 400);
+      const st = ctx.sb.storage.from("memorias");
+      if (body.kind === "video") {
+        // vídeo: copia o arquivo como veio; a miniatura é um quadro do vídeo que o Google entrega
+        const v = await fetch(`${base}=dv`, { headers: gh });
+        if (!v.ok) return json({ error: "O Google Fotos não entregou o vídeo. Se ele é recente, pode ainda estar sendo processado: tente de novo daqui a pouco." }, 502);
+        const declared = Number(v.headers.get("content-length") ?? 0);
+        if (declared > VIDEO_MAX) {
+          await v.body?.cancel().catch(() => {});
+          return json({ error: `Vídeo de ${mb(declared)}: o limite é 50 MB por vídeo.`, code: "too_big" }, 413);
+        }
+        const data = Buffer.from(await v.arrayBuffer());
+        if (data.length > VIDEO_MAX) return json({ error: `Vídeo de ${mb(data.length)}: o limite é 50 MB por vídeo.`, code: "too_big" }, 413);
+        const got = (v.headers.get("content-type") ?? "").split(";")[0].trim();
+        const type = VIDEO_EXT[got] ? got : VIDEO_EXT[body.mimeType] ? body.mimeType : "video/mp4";
+        const t = await fetch(`${base}=w480-h480`, { headers: gh });
+        const thumbSrc = t.ok ? Buffer.from(await t.arrayBuffer()) : null;
+        const thumb = thumbSrc
+          ? await sharp(thumbSrc).rotate().resize(480, 480, { fit: "inside", withoutEnlargement: true }).webp({ quality: 72 }).toBuffer()
+          : await sharp({ create: { width: 480, height: 270, channels: 3, background: "#0b1530" } }).webp().toBuffer();
+        const path = `${ctx.user.id}/${photoId}.${VIDEO_EXT[type]}`;
+        const thumbPath = `${ctx.user.id}/${photoId}_t.webp`;
+        const a = await st.upload(path, data, { contentType: type, upsert: true });
+        if (a.error) {
+          console.error("[photos/google] upload do vídeo falhou:", a.error.message);
+          const m = /mime|type/i.test(a.error.message)
+            ? "O armazenamento ainda não aceita vídeos. Rode no Supabase o trecho de vídeos do supabase/schema.sql (README, seção Memórias)."
+            : /size|large|exceed/i.test(a.error.message)
+              ? `O armazenamento recusou o tamanho (${mb(data.length)}). Rode no Supabase o trecho de vídeos do supabase/schema.sql.`
+              : a.error.message;
+          return json({ error: m }, 500);
+        }
+        const b = await st.upload(thumbPath, thumb, { contentType: "image/webp", upsert: true });
+        if (b.error) return json({ error: b.error.message }, 500);
+        return json({ path, thumbPath });
+      }
       const r = await fetch(`${base}=w1600-h1600`, { headers: gh });
       if (!r.ok) return json({ error: "O Google Fotos não entregou a imagem (o link expira em 60 min)." }, 502);
       const buf = Buffer.from(await r.arrayBuffer());
@@ -73,7 +114,6 @@ export async function POST(req: Request) {
       const thumb = await img.clone().resize(480, 480, { fit: "inside", withoutEnlargement: true }).webp({ quality: 72 }).toBuffer();
       const path = `${ctx.user.id}/${photoId}.webp`;
       const thumbPath = `${ctx.user.id}/${photoId}_t.webp`;
-      const st = ctx.sb.storage.from("memorias");
       const a = await st.upload(path, full, { contentType: "image/webp", upsert: true });
       if (a.error) return json({ error: a.error.message }, 500);
       const b = await st.upload(thumbPath, thumb, { contentType: "image/webp", upsert: true });
