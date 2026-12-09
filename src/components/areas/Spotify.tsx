@@ -8,6 +8,7 @@ import {
   myPlaylists,
   parseSpotifyUrl,
   playContext,
+  redirectUri,
   spotifyConfigured,
   spotifyConnected,
   spotifyLogin,
@@ -158,6 +159,12 @@ export function Spotify() {
             desenvolvedor precisa de dona com Premium e aceita até 5 usuários cadastrados. Sem isso, o player incorporado continua funcionando.
           </p>
           {!spotifyConfigured() && <p className="mt-2 text-sm text-amber">Falta NEXT_PUBLIC_SPOTIFY_CLIENT_ID (veja o README).</p>}
+          {spotifyConfigured() && !spotifyConnected() && (
+            <p className="mt-2 text-xs text-muted">
+              No painel do Spotify, em Redirect URIs, este endereço precisa estar cadastrado exatamente assim:{" "}
+              <span className="mono text-text break-all select-all">{redirectUri()}</span>
+            </p>
+          )}
           {pl.error && <p className="mt-2 text-sm text-[#ff9b94]">{pl.error}</p>}
           {err && <p className="mt-2 text-sm text-[#ff9b94]">{err}</p>}
 
