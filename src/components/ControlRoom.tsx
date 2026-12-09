@@ -76,8 +76,9 @@ export function ControlRoom({ onOpen, registerMonitor }: { onOpen: (id: AreaId, 
                     <span className="display text-base text-ice">{(profile.nick || "?").slice(0, 1)}</span>
                   )}
                 </span>
-                <span className="normal-case tracking-[0.06em] text-[12px] sm:text-[13px] text-ice/80 whitespace-nowrap">
-                  Você está no ar, <span className="display text-[15px] sm:text-[17px] tracking-[0.03em] text-text group-hover:text-ice">{profile.nick || "sem nome"}</span>
+                <span className="leading-tight">
+                  <span className="block text-[9.5px]">Você está no ar,</span>
+                  <span className="block display text-[15px] tracking-[0.04em] text-text group-hover:text-ice normal-case">{profile.nick || "sem nome"}</span>
                 </span>
               </button>
             </span>
