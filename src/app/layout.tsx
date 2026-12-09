@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Oswald, Inter, IBM_Plex_Mono, Bebas_Neue, Barlow_Condensed, Barlow, IBM_Plex_Sans_Condensed } from "next/font/google";
+import { Oswald, Inter, IBM_Plex_Mono, Bebas_Neue, Barlow_Condensed, Barlow, IBM_Plex_Sans_Condensed, League_Gothic } from "next/font/google";
 import "./globals.css";
 
 const oswald = Oswald({ subsets: ["latin"], variable: "--f-oswald", weight: ["400", "500", "600", "700"] });
@@ -9,12 +9,22 @@ const bebas = Bebas_Neue({ subsets: ["latin"], variable: "--f-bebas", weight: "4
 const barlowc = Barlow_Condensed({ subsets: ["latin"], variable: "--f-barlowc", weight: ["500", "600", "700"] });
 const barlow = Barlow({ subsets: ["latin"], variable: "--f-barlow", weight: ["400", "500", "600"] });
 const plexcond = IBM_Plex_Sans_Condensed({ subsets: ["latin"], variable: "--f-plexcond", weight: ["500", "600", "700"] });
+const league = League_Gothic({ subsets: ["latin"], variable: "--f-league" });
 
 export const metadata: Metadata = {
-  title: "Horário Nobre",
-  description: "Agenda pessoal · sala de controle",
+  title: "MIRAVISION",
+  description: "Seu dia a dia filmado e gravado na frente de uma audiência ao vivo.",
+  applicationName: "MIRAVISION",
   robots: { index: false, follow: false },
-  icons: { icon: "/icon.svg" },
+  icons: {
+    icon: [
+      { url: "/icons/icon-16.png", sizes: "16x16", type: "image/png" },
+      { url: "/icons/icon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+  appleWebApp: { capable: true, title: "MIRAVISION", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {
@@ -25,7 +35,7 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const vars = [oswald, inter, plex, bebas, barlowc, barlow, plexcond].map((f) => f.variable).join(" ");
+  const vars = [oswald, inter, plex, bebas, barlowc, barlow, plexcond, league].map((f) => f.variable).join(" ");
   return (
     <html lang="pt-BR" className={vars} data-font="redacao" data-bg="preto" data-fx="medio" suppressHydrationWarning>
       <body>{children}</body>

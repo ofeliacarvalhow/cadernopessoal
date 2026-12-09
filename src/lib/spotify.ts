@@ -182,7 +182,7 @@ export async function startPlayer(onState: (s: Partial<PlayerState>) => void): P
   if (player) return player;
   await loadSdk();
   const p = new window.Spotify!.Player({
-    name: "Horário Nobre",
+    name: "MIRAVISION",
     volume: 0.7,
     getOAuthToken: (cb) => {
       spotifyToken().then(cb).catch(() => onState({ error: "Reconecte o Spotify." }));

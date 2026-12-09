@@ -30,6 +30,7 @@ export const DEFAULT_PROFILE: Profile = {
   gcalPrimaryId: null,
   gcalSyncTokens: {},
   gcalLastSync: null,
+  gcalHorizon: null,
 };
 
 const DEFAULT_GROUPS: Array<[string, string]> = [
@@ -58,12 +59,14 @@ export function blankTask(p: Partial<Task> = {}): Task {
     recurrence: "none",
     done: false,
     doneAt: null,
+    missed: false,
     howItWent: "",
     deletedAt: null,
     gcalId: null,
     gcalEtag: null,
     gcalCalendarId: null,
     gcalIcalUid: null,
+    gcalRecurringId: null,
     gcalSyncedAt: null,
     createdAt: t,
     updatedAt: t,
@@ -108,12 +111,18 @@ interface State {
   addTask(p: Partial<Task>): Task;
   updateTask(id: string, patch: Partial<Task>): void;
   toggleDone(id: string): void;
+  /** "não fiz" (true) ou volta a contar como feito (false). Só aqui: não muda nada no Google. */
+  setMissed(id: string, missed: boolean): void;
+  /** tira itens só deste site (banco e tela), sem tocar no Google */
+  dropLocal(ids: string[]): void;
   trashTask(id: string): void;
   restoreTask(id: string): void;
   purgeTask(id: string): void;
   emptyTrash(): void;
   /** usado pela sincronização com o Google: grava sem mexer no updatedAt */
   putTaskRaw(t: Task): void;
+  /** o mesmo, em lote (uma ida ao banco para centenas de itens) */
+  putTasksRaw(list: Task[]): void;
 
   addGroup(name: string, color?: string): Group;
   updateGroup(id: string, patch: Partial<Group>): void;
@@ -278,11 +287,26 @@ export const useStore = create<State>((set, get) => ({
     });
     persist(() => backend!.upsert("tasks", t));
   },
+  putTasksRaw(list) {
+    if (!list.length) return;
+    const byId = new Map(list.map((t) => [t.id, t]));
+    set((s) => {
+      const seen = new Set<string>();
+      const tasks = s.tasks.map((x) => {
+        const n = byId.get(x.id);
+        if (n) seen.add(x.id);
+        return n ?? x;
+      });
+      for (const t of list) if (!seen.has(t.id)) tasks.push(t);
+      return { tasks };
+    });
+    persist(() => backend!.upsertMany("tasks", list));
+  },
   toggleDone(id) {
     const t = get().tasks.find((x) => x.id === id);
     if (!t) return;
     if (!t.done) {
-      get().updateTask(id, { done: true, doneAt: nowIso(), recurrence: "none" });
+      get().updateTask(id, { done: true, doneAt: nowIso(), missed: false, recurrence: "none" });
       if (t.recurrence !== "none" && t.date) {
         // a próxima da série nasce quando esta é concluída
         const nextDate = nextOccurrence(t.date, t.recurrence);
@@ -303,6 +327,23 @@ export const useStore = create<State>((set, get) => ({
     } else {
       get().updateTask(id, { done: false, doneAt: null });
     }
+  },
+  setMissed(id, missed) {
+    const t = get().tasks.find((x) => x.id === id);
+    if (!t) return;
+    const stamp = nowIso();
+    // continua "em dia" com o Google: essa marca não é enviada para lá
+    const inSync = t.gcalId && t.gcalSyncedAt === t.updatedAt;
+    const next: Task = { ...t, missed, done: missed ? false : t.done, doneAt: missed ? null : t.doneAt, updatedAt: stamp, gcalSyncedAt: inSync ? stamp : t.gcalSyncedAt };
+    // desfazer um "feito" à mão muda o título lá (tira o ✓); aí precisa enviar
+    if (missed && t.done && t.gcalId) next.gcalSyncedAt = t.gcalSyncedAt;
+    get().putTaskRaw(next);
+  },
+  dropLocal(ids) {
+    if (!ids.length) return;
+    const set_ = new Set(ids);
+    set((s) => ({ tasks: s.tasks.filter((x) => !set_.has(x.id)), editingTaskId: s.editingTaskId && set_.has(s.editingTaskId) ? null : s.editingTaskId }));
+    persist(() => backend!.removeMany("tasks", ids));
   },
   trashTask(id) {
     get().updateTask(id, { deletedAt: nowIso() });

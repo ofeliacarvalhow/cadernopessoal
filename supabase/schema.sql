@@ -1,4 +1,4 @@
--- Horário Nobre · esquema do Supabase
+-- MIRAVISION · esquema do Supabase
 -- Rode este arquivo inteiro no SQL Editor do Supabase (pode rodar de novo sem problema).
 -- Depois rode, trocando pelo SEU e-mail do Google:
 --   insert into public.app_owner (email) values ('seu-email@gmail.com') on conflict do nothing;
@@ -135,6 +135,10 @@ alter table public.profiles add column if not exists gcal_calendars jsonb not nu
 alter table public.profiles add column if not exists gcal_default text;
 alter table public.profiles add column if not exists gcal_primary_id text;
 alter table public.profiles add column if not exists gcal_sync_tokens jsonb not null default '{}'::jsonb;
+-- "não fiz", séries do Google e limite de 12 meses para a frente
+alter table public.tasks add column if not exists missed boolean not null default false;
+alter table public.tasks add column if not exists gcal_recurring_id text;
+alter table public.profiles add column if not exists gcal_horizon text;
 
 -- ───────────────────────── Row Level Security ─────────────────────────
 do $$

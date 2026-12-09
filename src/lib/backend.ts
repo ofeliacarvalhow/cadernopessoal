@@ -23,6 +23,9 @@ export interface Backend {
   load(): Promise<Snapshot>;
   upsert(table: Table, row: Group | Task | Photo | Playlist): Promise<void>;
   remove(table: Table, id: string): Promise<void>;
+  /** em lote (centenas de linhas por vez) */
+  upsertMany(table: Table, rows: Array<Group | Task | Photo | Playlist>): Promise<void>;
+  removeMany(table: Table, ids: string[]): Promise<void>;
   saveNote(note: DayNote): Promise<void>;
   saveProfile(p: Profile): Promise<void>;
   uploadFile(path: string, blob: Blob): Promise<void>;
@@ -79,6 +82,21 @@ export class SupabaseBackend implements Backend {
   async remove(table: Table, id: string) {
     const { error } = await supabase().from(table).delete().eq("id", id);
     if (error) throw error;
+  }
+
+  async upsertMany(table: Table, rows: Array<Group | Task | Photo | Playlist>) {
+    for (let i = 0; i < rows.length; i += 400) {
+      const chunk = rows.slice(i, i + 400).map((r) => ({ ...rowOut(r), user_id: this.userId }));
+      const { error } = await supabase().from(table).upsert(chunk);
+      if (error) throw error;
+    }
+  }
+
+  async removeMany(table: Table, ids: string[]) {
+    for (let i = 0; i < ids.length; i += 200) {
+      const { error } = await supabase().from(table).delete().in("id", ids.slice(i, i + 200));
+      if (error) throw error;
+    }
   }
 
   async saveNote(note: DayNote) {
@@ -167,6 +185,16 @@ export class DemoBackend implements Backend {
     const i = list.findIndex((r) => r.id === row.id);
     if (i >= 0) list[i] = structuredClone(row);
     else list.push(structuredClone(row));
+    this.flush();
+  }
+
+  async upsertMany(table: Table, rows: Array<Group | Task | Photo | Playlist>) {
+    for (const r of rows) await this.upsert(table, r);
+  }
+
+  async removeMany(table: Table, ids: string[]) {
+    const gone = new Set(ids);
+    (this.data[table] as Array<{ id: string }>) = (this.data[table] as Array<{ id: string }>).filter((r) => !gone.has(r.id));
     this.flush();
   }
 

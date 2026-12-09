@@ -5,19 +5,19 @@ import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import interactionPlugin from "@fullcalendar/interaction";
-import multiMonthPlugin from "@fullcalendar/multimonth";
 import ptBrLocale from "@fullcalendar/core/locales/pt-br";
 import type { DateSelectArg, EventDropArg, EventInput, DatesSetArg } from "@fullcalendar/core";
 import type { EventResizeDoneArg } from "@fullcalendar/interaction";
-import { addDaysStr, fmt, ymd } from "@/lib/dates";
+import { addDaysStr, fmt, todayStr, ymd } from "@/lib/dates";
 import { groupById, useStore } from "@/lib/store";
+import { isDone, statusOf } from "@/lib/tasks";
 import { Field, SectionTitle, Sheet } from "../ui";
 
 const VIEWS = [
   { id: "dayGridMonth", label: "mês" },
   { id: "timeGridWeek", label: "semana" },
   { id: "timeGridDay", label: "dia" },
-  { id: "multiMonthYear", label: "ano" },
+  { id: "year", label: "ano" },
 ] as const;
 
 const hm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -44,12 +44,12 @@ export function Calendario() {
           const allDay = !t.startTime;
           const ev: EventInput = {
             id: t.id,
-            title: (t.done ? "✓ " : "") + t.title,
+            title: (isDone(t) ? "✓ " : statusOf(t) === "nao_fiz" ? "✕ " : "") + t.title,
             allDay,
             backgroundColor: t.kind === "event" ? `${color}` : "rgba(15,21,39,.95)",
             borderColor: color,
             textColor: t.kind === "event" && ["#e8edf7", "#ffd23d", "#5fd4ff", "#38e07b", "#9aa7bd"].includes(color) ? "#04050a" : "#e9eef8",
-            classNames: [t.done ? "is-done" : "", t.kind === "event" ? "is-event" : "is-task"],
+            classNames: [isDone(t) ? "is-done" : "", statusOf(t) === "nao_fiz" ? "is-missed" : "", t.kind === "event" ? "is-event" : "is-task"],
           };
           if (allDay) {
             ev.start = t.date!;
@@ -75,7 +75,7 @@ export function Calendario() {
           id: `done:${t.id}`,
           title: `✓ ${t.title}`,
           start: t.doneAt!,
-          allDay: view === "dayGridMonth" || view === "multiMonthYear" ? false : true,
+          allDay: view !== "dayGridMonth",
           display: "list-item",
           editable: false,
           classNames: ["is-done"],
@@ -84,9 +84,27 @@ export function Calendario() {
     [tasks, groups, view],
   );
 
-  const change = (view: string) => {
-    setView(view);
-    cal.current?.getApi().changeView(view);
+  const [year, setYear] = useState(new Date().getFullYear());
+  const change = (v: string) => {
+    if (v === "year") {
+      const d = cal.current?.getApi().getDate();
+      if (d) setYear(d.getFullYear());
+    } else if (view === "year") {
+      // volta para o mês/semana/dia dentro do ano que estava aberto
+      setTimeout(() => {
+        const api = cal.current?.getApi();
+        api?.changeView(v);
+        if (api && api.getDate().getFullYear() !== year) api.gotoDate(new Date(year, new Date().getMonth(), 1));
+      }, 0);
+    } else cal.current?.getApi().changeView(v);
+    setView(v);
+  };
+  const nav = (dir: -1 | 0 | 1) => {
+    if (view === "year") return setYear((y) => (dir === 0 ? new Date().getFullYear() : y + dir));
+    const api = cal.current?.getApi();
+    if (dir === -1) api?.prev();
+    else if (dir === 1) api?.next();
+    else api?.today();
   };
 
   const onDrop = (arg: EventDropArg | EventResizeDoneArg) => {
@@ -130,19 +148,19 @@ export function Calendario() {
   }, []);
 
   return (
-    <div>
+    <div className="h-full flex flex-col min-h-0">
       <SectionTitle
-        kicker="CH 02 · grade de programação"
-        title={title || "Calendário"}
+        kicker="CH 02 · grade de programação · clique num dia para abrir"
+        title={view === "year" ? String(year) : title || "Calendário"}
         right={
           <div className="flex flex-wrap gap-1.5">
-            <button className="btn btn-sm" onClick={() => cal.current?.getApi().prev()} aria-label="Anterior">
+            <button className="btn btn-sm" onClick={() => nav(-1)} aria-label="Anterior">
               ◂
             </button>
-            <button className="btn btn-sm" onClick={() => cal.current?.getApi().today()}>
+            <button className="btn btn-sm" onClick={() => nav(0)}>
               hoje
             </button>
-            <button className="btn btn-sm" onClick={() => cal.current?.getApi().next()} aria-label="Próximo">
+            <button className="btn btn-sm" onClick={() => nav(1)} aria-label="Próximo">
               ▸
             </button>
             <span className="w-2" />
@@ -157,18 +175,19 @@ export function Calendario() {
           </div>
         }
       />
-      <p className="mt-2 text-sm text-muted">
-        Clique num dia (inclusive passado) para ver o que estava marcado, o que foi feito, fotos e a anotação do dia. Arraste para criar, mover ou esticar.
-      </p>
-
-      <div className="mt-4 panel p-1.5 sm:p-3 hn-cal" style={{ height: view === "multiMonthYear" ? "auto" : "calc(100dvh - 230px)", minHeight: 520 }}>
+      {view === "year" && (
+        <div className="mt-3 flex-1 min-h-0">
+          <YearGrid year={year} />
+        </div>
+      )}
+      <div className={`mt-3 flex-1 min-h-0 panel p-1 sm:p-2 hn-cal ${view === "year" ? "hidden" : ""}`}>
         <FullCalendar
           ref={cal}
-          plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin, multiMonthPlugin]}
+          plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
           locale={ptBrLocale}
-          initialView={view}
+          initialView={view === "year" ? "dayGridMonth" : view}
           headerToolbar={false}
-          height={view === "multiMonthYear" ? "auto" : "100%"}
+          height="100%"
           events={[...events, ...doneUndated]}
           editable
           selectable
@@ -178,15 +197,22 @@ export function Calendario() {
           selectLongPressDelay={350}
           nowIndicator
           firstDay={1}
-          dayMaxEvents={4}
+          dayMaxEvents
+          moreLinkClick={(a) => {
+            openDossier(ymd(a.date));
+            // nem popover nem troca de visão: o dia abre no popup
+            return {} as unknown as string;
+          }}
+          moreLinkContent={(a) => `+${a.num}`}
           slotMinTime="06:00:00"
+          slotDuration="01:00:00"
+          snapDuration="00:15:00"
+          expandRows
           scrollTime="08:00:00"
-          multiMonthMaxColumns={4}
-          multiMonthMinWidth={260}
           eventTimeFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
           slotLabelFormat={{ hour: "2-digit", minute: "2-digit", hour12: false }}
           dateClick={(a) => {
-            if (a.view.type === "multiMonthYear" || a.allDay) openDossier(ymd(a.date));
+            if (a.allDay) openDossier(ymd(a.date));
           }}
           navLinks
           navLinkDayClick={(d) => openDossier(ymd(d))}
@@ -291,3 +317,84 @@ function CreateEvent({ init, onClose }: { init: { date: string; endDate: string 
   );
 }
 
+
+/** o ano inteiro numa tela: 12 meses, cada dia mostra quantos itens tem; clicar abre o dia */
+function YearGrid({ year }: { year: number }) {
+  const tasks = useStore((s) => s.tasks);
+  const groups = useStore((s) => s.groups);
+  const photos = useStore((s) => s.photos);
+  const { openDossier } = useStore.getState();
+  const today = todayStr();
+  const photoDays = useMemo(() => new Set(photos.map((p) => p.date)), [photos]);
+  const byDay = useMemo(() => {
+    const m = new Map<string, string[]>();
+    const y = String(year);
+    for (const t of tasks) {
+      if (t.deletedAt || !t.date) continue;
+      if (!t.date.startsWith(y) && !(t.endDate ?? "").startsWith(y)) continue;
+      for (const d of onDayRange(t.date, t.endDate)) {
+        if (!d.startsWith(y)) continue;
+        const c = groupById(groups, t.groupId)?.color ?? "#5d6880";
+        m.set(d, [...(m.get(d) ?? []), c]);
+      }
+    }
+    return m;
+  }, [tasks, groups, year]);
+
+  return (
+    <div className="h-full grid grid-cols-3 lg:grid-cols-4 grid-rows-4 lg:grid-rows-3 gap-1.5 sm:gap-3">
+      {Array.from({ length: 12 }, (_, m) => {
+        const first = new Date(year, m, 1);
+        const lead = (first.getDay() + 6) % 7;
+        const n = new Date(year, m + 1, 0).getDate();
+        return (
+          <div key={m} className="panel p-1 sm:p-2 flex flex-col min-h-0">
+            <div className="display text-[13px] sm:text-base text-ice px-0.5 capitalize leading-none mb-1">{fmt(first, "MMMM")}</div>
+            <div className="grid grid-cols-7 grid-rows-[auto_repeat(6,minmax(0,1fr))] gap-px flex-1 min-h-0">
+              {["S", "T", "Q", "Q", "S", "S", "D"].map((d, i) => (
+                <span key={i} className="mono text-[8px] sm:text-[9px] text-dim text-center">
+                  {d}
+                </span>
+              ))}
+              {Array.from({ length: lead }, (_, i) => (
+                <span key={`l${i}`} />
+              ))}
+              {Array.from({ length: n }, (_, i) => {
+                const d = ymd(new Date(year, m, i + 1));
+                const items = byDay.get(d) ?? [];
+                const isToday = d === today;
+                return (
+                  <button
+                    key={d}
+                    onClick={() => openDossier(d)}
+                    className={`relative min-h-0 flex flex-col items-center justify-start pt-[1px] text-[9px] sm:text-[11px] mono leading-none hover:bg-glow2/40 ${isToday ? "bg-rec text-white" : items.length ? "bg-white/[0.06] text-text" : "text-muted"}`}
+                    aria-label={`${d}: ${items.length} item(ns)${photoDays.has(d) ? ", tem fotos" : ""}`}
+                  >
+                    {i + 1}
+                    <span className="absolute left-[2px] right-[2px] bottom-[2px] flex gap-px justify-center">
+                      {items.slice(0, 3).map((c, k) => (
+                        <span key={k} className="h-[3px] flex-1 max-w-[6px]" style={{ background: c }} />
+                      ))}
+                    </span>
+                    {photoDays.has(d) && <span className="absolute top-[1px] right-[1px] w-[4px] h-[4px] bg-amber" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function onDayRange(start: string, end: string | null): string[] {
+  const out = [start];
+  if (!end || end <= start) return out;
+  let d = start;
+  for (let i = 0; i < 62 && d < end; i++) {
+    d = addDaysStr(d, 1);
+    out.push(d);
+  }
+  return out;
+}

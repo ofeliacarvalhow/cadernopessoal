@@ -10,10 +10,10 @@ import type { BackgroundChoice, EffectsLevel, FontChoice } from "@/lib/types";
 import { Field, SectionTitle } from "../ui";
 
 const FONTS: Array<{ id: FontChoice; name: string; sample: string; family: string; body: string }> = [
-  { id: "redacao", name: "Redação", sample: "Horário Nobre", family: "var(--f-oswald)", body: "var(--f-inter)" },
-  { id: "letreiro", name: "Letreiro", sample: "Horário Nobre", family: "var(--f-bebas)", body: "var(--f-inter)" },
-  { id: "boletim", name: "Boletim", sample: "Horário Nobre", family: "var(--f-barlowc)", body: "var(--f-barlow)" },
-  { id: "telex", name: "Telex", sample: "Horário Nobre", family: "var(--f-plexcond)", body: "var(--f-plex)" },
+  { id: "redacao", name: "Redação", sample: "MIRAVISION", family: "var(--f-oswald)", body: "var(--f-inter)" },
+  { id: "letreiro", name: "Letreiro", sample: "MIRAVISION", family: "var(--f-bebas)", body: "var(--f-inter)" },
+  { id: "boletim", name: "Boletim", sample: "MIRAVISION", family: "var(--f-barlowc)", body: "var(--f-barlow)" },
+  { id: "telex", name: "Telex", sample: "MIRAVISION", family: "var(--f-plexcond)", body: "var(--f-plex)" },
 ];
 
 const BGS: Array<{ id: BackgroundChoice; name: string; css: string }> = [

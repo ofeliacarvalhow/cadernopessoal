@@ -22,8 +22,11 @@ export interface Task {
   /** para compromissos de vários dias (inclusivo) */
   endDate: string | null;
   recurrence: Recurrence;
+  /** marcado à mão como feito (o que já passou conta como feito sozinho, veja tasks.ts) */
   done: boolean;
   doneAt: string | null;
+  /** "não fiz": o que já passou e não aconteceu. Só vale aqui, não vai para o Google. */
+  missed: boolean;
   howItWent: string;
   deletedAt: string | null;
   gcalId: string | null;
@@ -32,6 +35,8 @@ export interface Task {
   gcalCalendarId: string | null;
   /** id iCal do evento, para não importar duas vezes o mesmo evento visto em duas agendas */
   gcalIcalUid: string | null;
+  /** id da série no Google, quando o evento é uma ocorrência de algo que se repete */
+  gcalRecurringId: string | null;
   /** igual a updatedAt quando a versão local já foi enviada ao Google */
   gcalSyncedAt: string | null;
   createdAt: string;
@@ -90,6 +95,8 @@ export interface Profile {
   /** token de sincronização por agenda */
   gcalSyncTokens: Record<string, string>;
   gcalLastSync: string | null;
+  /** até que dia o futuro já foi importado do Google (uns 12 meses à frente) */
+  gcalHorizon: string | null;
 }
 
 export type AreaId = "pauta" | "calendario" | "agenda" | "arquivo" | "memorias" | "spotify" | "perfil";

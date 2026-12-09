@@ -13,7 +13,19 @@ import { ControlRoom } from "./ControlRoom";
 import { DayDossier } from "./DayDossier";
 import { MusicBar } from "./MusicBar";
 import { TaskSheet } from "./TaskSheet";
-import { AREAS, FxLayers, Rec, Timecode, Toasts } from "./ui";
+import { errMsg } from "@/lib/errors";
+import { SignalPane, TvFrame } from "./Tv";
+import { AREAS, FxLayers, SLOGAN, Toasts, Wordmark } from "./ui";
+
+/** frase que dá para entender; o detalhe técnico aparece menor embaixo */
+function friendlyBootError(e: string | null): string {
+  const m = e ?? "";
+  if (/schema.sql|tabela|coluna|42P01|PGRST20|42703/i.test(m)) return "O banco de dados está desatualizado. Rode de novo o arquivo supabase/schema.sql no SQL Editor do Supabase.";
+  if (/42501|permission denied|app_owner/i.test(m)) return "O banco recusou o acesso. Confira as permissões e se o seu e-mail está liberado (README, passo 1).";
+  if (/fetch|network|Failed to|rede|NetworkError/i.test(m)) return "Sem conexão com o servidor. Confira a internet e tente de novo.";
+  if (/JWT|token|session|sess/i.test(m)) return "A sessão expirou. Entre de novo.";
+  return "Não consegui carregar os seus dados.";
+}
 
 export default function App() {
   const phase = useStore((s) => s.phase);
@@ -29,6 +41,14 @@ export default function App() {
     }
     const sb = supabase();
     const handle = async (session: Session | null) => {
+      try {
+        await handleInner(session);
+      } catch (e) {
+        started.current = false;
+        useStore.getState().setPhase("error", errMsg(e));
+      }
+    };
+    const handleInner = async (session: Session | null) => {
       if (!session) {
         useStore.getState().setPhase("signedOut");
         return;
@@ -37,6 +57,7 @@ export default function App() {
       if (started.current) return;
       started.current = true;
       const owner = await sb.rpc("is_owner");
+      if (owner.error) throw owner.error;
       if (owner.data !== true) {
         await sb.auth.signOut();
         started.current = false;
@@ -84,7 +105,7 @@ export default function App() {
   if (phase === "boot") return <Standby title="Sintonizando" sub="carregando o sinal…" />;
   if (phase === "error")
     return (
-      <Standby title="Falha no sinal" sub={bootError ?? "erro desconhecido"}>
+      <Standby failing title="Falha no sinal" sub={friendlyBootError(bootError)} detail={bootError ?? undefined}>
         <button className="btn mt-6" onClick={() => location.reload()}>
           tentar de novo
         </button>
@@ -152,74 +173,60 @@ function Studio() {
   );
 }
 
-function Standby({ title, sub, children }: { title: string; sub: string; children?: React.ReactNode }) {
+function Standby({ title, sub, detail, failing, children }: { title: string; sub: string; detail?: string; failing?: boolean; children?: React.ReactNode }) {
   return (
-    <main className="min-h-dvh grid place-items-center p-6">
-      <div className="text-center max-w-md">
-        <div className="colorbars mb-6" />
-        <div className="label">CH 00 · horário nobre</div>
-        <h1 className="display text-5xl sm:text-6xl glow-text mt-3">{title}</h1>
-        <p className="mt-4 text-muted mono text-sm break-words">{sub}</p>
-        {children}
+    <TvFrame screenClassName="is-black">
+      <div className="h-full grid grid-rows-[1fr_auto_1fr]">
+        <div className="relative mb-6">
+          <SignalPane failing={failing} />
+        </div>
+        <div className="text-center px-5 max-w-xl mx-auto">
+          <div className="label">CH 00 · MIRAVISION</div>
+          <h1 className="display text-5xl sm:text-6xl glow-text mt-3">{title}</h1>
+          <p className="mt-4 text-ice/85 text-[15px] break-words">{sub}</p>
+          {detail && <p className="mt-2 mono text-[11.5px] text-muted break-words">{detail}</p>}
+          {children}
+        </div>
+        <div />
       </div>
-      <FxLayers />
-    </main>
+    </TvFrame>
   );
 }
 
 function Login({ denied }: { denied: boolean }) {
   const [busy, setBusy] = useState(false);
   return (
-    <main className="min-h-dvh grid place-items-center p-5">
-      <div className="w-full max-w-xl">
-        <div className="flex items-center justify-between label mb-3">
-          <Rec label={denied ? "SINAL BLOQUEADO" : "STAND BY"} />
-          <Timecode />
+    <TvFrame screenClassName={denied ? "screen-red" : ""}>
+      <div className="h-full grid place-items-center text-center px-5">
+        <div className="screen-rolling" />
+        <div className="relative z-[4] flex flex-col items-center">
+          <h1 className="m-0">
+            <Wordmark className="text-[clamp(84px,24vmin,280px)]" />
+          </h1>
+          <p className="mt-[3vmin] text-[clamp(15px,2.3vmin,21px)] text-ice/90 max-w-[34ch]">
+            {denied ? "Este canal é privado. O e-mail usado não tem acesso." : SLOGAN}
+          </p>
+          <button
+            className="btn btn-primary mt-[4vmin] !min-h-[46px] !px-6 !text-[13px]"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true);
+              try {
+                await signInWithGoogle();
+              } catch {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy ? "conectando…" : "entrar com Google"}
+          </button>
+          {denied && (
+            <button className="btn btn-ghost mt-3" onClick={() => signOut().catch(() => {})}>
+              usar outra conta
+            </button>
+          )}
         </div>
-        <div className="monitor !cursor-default" style={{ aspectRatio: "4 / 3.2" }}>
-          <div className={`screen grid place-items-center text-center px-6 ${denied ? "screen-red" : ""}`}>
-            <div className="screen-rolling" />
-            <div className="relative z-[4]">
-              <div className="label !text-ice/80">CH 01 · sala de controle</div>
-              <h1 className="display text-5xl sm:text-7xl mt-3 glow-text">Horário Nobre</h1>
-              <p className="mt-4 text-[15px] text-ice/90 max-w-sm mx-auto">
-                {denied
-                  ? "Este canal é privado. O e-mail usado não tem acesso."
-                  : "Redação de madrugada vista pela tela de quem grava. Entre com a sua conta Google."}
-              </p>
-              <button
-                className="btn btn-primary mt-6"
-                disabled={busy}
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    await signInWithGoogle();
-                  } catch {
-                    setBusy(false);
-                  }
-                }}
-              >
-                {busy ? "conectando…" : "entrar com Google"}
-              </button>
-              {denied && (
-                <button className="btn btn-ghost mt-3 block mx-auto" onClick={() => signOut().catch(() => {})}>
-                  usar outra conta
-                </button>
-              )}
-            </div>
-          </div>
-          <div className="monitor-foot">
-            <span className="label">CH 01</span>
-            <div className="flex gap-2">
-              <span className="knob" />
-              <span className="knob" />
-            </div>
-          </div>
-        </div>
-        <div className="colorbars mt-6" />
-        <p className="label text-center mt-4">fim da transmissão para quem não é da casa</p>
       </div>
-      <FxLayers />
-    </main>
+    </TvFrame>
   );
 }

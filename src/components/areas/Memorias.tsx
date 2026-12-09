@@ -4,13 +4,13 @@ import { errMsg } from "@/lib/errors";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DEMO } from "@/lib/config";
 import { fmt, longDay, todayStr, ymd } from "@/lib/dates";
-import { closePickerSession, importPicked, pickFromGooglePhotos } from "@/lib/gphotos";
+import { chooseAccount, closePickerSession, importPicked, photosAccount, pickFromGooglePhotos, resetPhotosAccount, warmAccountPicker, type PickPhase } from "@/lib/gphotos";
 import { compressImage, photoDate } from "@/lib/image";
 import { getBackend, uid, useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase";
 import type { Photo } from "@/lib/types";
 import { PhotoViewer } from "../DayDossier";
-import { Empty, SectionTitle, Sheet } from "../ui";
+import { Empty, Modal, SectionTitle, Sheet } from "../ui";
 
 interface Pending {
   key: string;
@@ -24,17 +24,31 @@ interface Pending {
   uploaded?: { id: string; path: string; thumbPath: string };
 }
 
-const MONTHS = Array.from({ length: 12 }, (_, i) => i);
+type Pick = PickPhase | { kind: "error"; msg: string } | null;
 
 export function Memorias() {
   const photos = useStore((s) => s.photos);
   const urls = useStore((s) => s.urls);
   const [year, setYear] = useState(new Date().getFullYear());
-  const [day, setDay] = useState<string>(todayStr());
+  const [day, setDay] = useState<string | null>(null);
   const [queue, setQueue] = useState<Pending[]>([]);
-  const [status, setStatus] = useState<string | null>(null);
+  const [pick, setPick] = useState<Pick>(null);
+  const [account, setAccount] = useState<string | null>(null);
+  const [, tick] = useState(0);
   const cancel = useRef({ cancelled: false });
   const fileRef = useRef<HTMLInputElement>(null);
+  const uploadDay = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!DEMO) warmAccountPicker().catch(() => {});
+    setAccount(photosAccount());
+  }, []);
+  // relógio da espera
+  useEffect(() => {
+    if (pick?.kind !== "waiting") return;
+    const id = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [pick?.kind]);
 
   const byDay = useMemo(() => {
     const m = new Map<string, Photo[]>();
@@ -51,6 +65,10 @@ export function Memorias() {
   }, [byDay, year]);
 
   // ───── enviar do aparelho ─────
+  const openFiles = (forDay: string | null) => {
+    uploadDay.current = forDay;
+    fileRef.current?.click();
+  };
   const onFiles = async (files: FileList | null) => {
     if (!files?.length) return;
     const items: Pending[] = [];
@@ -61,7 +79,7 @@ export function Memorias() {
         key: uid(),
         file: f,
         preview: URL.createObjectURL(f),
-        date: d ? ymd(d) : day,
+        date: uploadDay.current ?? (d ? ymd(d) : todayStr()),
         caption: "",
         takenAt: d ? d.toISOString() : null,
         source: "upload",
@@ -72,23 +90,25 @@ export function Memorias() {
   };
 
   // ───── escolher no Google Fotos (Picker API) ─────
-  const fromGoogle = async () => {
+  const fromGoogle = async (forDay: string | null = null) => {
+    // a janela abre já no clique; senão o navegador bloqueia
     const win = window.open("about:blank", "_blank");
     cancel.current = { cancelled: false };
     try {
-      const { sessionId, items } = await pickFromGooglePhotos(win, setStatus, cancel.current);
+      const { sessionId, items } = await pickFromGooglePhotos(win, setPick, cancel.current);
       const photosOnly = items.filter((i) => i.type !== "VIDEO");
       if (items.length !== photosOnly.length) useStore.getState().toast("Vídeos foram ignorados; só fotos entram.");
+      if (!photosOnly.length) throw new Error("Nenhuma foto foi escolhida. Tente de novo e toque em Concluído no Google Fotos.");
       const got: Pending[] = [];
       let n = 0;
       for (const it of photosOnly) {
-        setStatus(`copiando ${++n} de ${photosOnly.length} (1600 px, WebP, sem localização)…`);
+        setPick({ kind: "copying", n: ++n, total: photosOnly.length });
         const id = uid();
         const r = await importPicked(it, id);
         got.push({
           key: id,
           preview: null,
-          date: it.createTime ? ymd(new Date(it.createTime)) : day,
+          date: forDay ?? (it.createTime ? ymd(new Date(it.createTime)) : todayStr()),
           caption: "",
           takenAt: it.createTime,
           source: "google",
@@ -98,132 +118,192 @@ export function Memorias() {
       await closePickerSession(sessionId);
       await useStore.getState().ensureUrls(got.map((g) => g.uploaded!.thumbPath));
       setQueue((q) => [...q, ...got]);
-      setStatus(null);
+      setPick(null);
     } catch (e) {
-      setStatus(null);
       if (win && !win.closed) win.close();
       const msg = errMsg(e);
-      if (msg !== "Cancelado.") useStore.getState().toast(msg, "erro");
+      setPick(msg === "Cancelado." ? null : { kind: "error", msg });
     }
   };
 
-  const yearDays = (m: number) => {
-    const first = new Date(year, m, 1);
-    const lead = (first.getDay() + 6) % 7;
-    const n = new Date(year, m + 1, 0).getDate();
-    return { lead, n };
-  };
-
-  const selected = byDay.get(day) ?? [];
+  const busy = Boolean(pick && pick.kind !== "error");
 
   return (
-    <div>
+    <div className="h-full flex flex-col min-h-0">
       <SectionTitle
-        kicker="CH 05 · fotos do dia"
+        kicker="CH 05 · fotos do dia · clique num dia para abrir"
         title="Memórias"
         right={
-          <div className="flex flex-wrap gap-2">
-            <button className="btn btn-primary" onClick={fromGoogle} disabled={DEMO || Boolean(status)} title={DEMO ? "Indisponível no modo demonstração" : undefined}>
+          <div className="flex flex-wrap gap-2 items-center">
+            <button className="btn btn-primary" onClick={() => fromGoogle(null)} disabled={DEMO || busy} title={DEMO ? "Indisponível no modo demonstração" : undefined}>
               escolher no Google Fotos
             </button>
-            <button className="btn" onClick={() => fileRef.current?.click()}>
+            <button className="btn" onClick={() => openFiles(null)}>
               enviar do aparelho
             </button>
             <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
           </div>
         }
       />
-      <p className="mt-2 text-sm text-muted">
-        Você escolhe só as imagens que entram, do Google Fotos da conta com que entrou no site. Cada uma vira uma cópia de 1600 px em WebP mais uma miniatura, sem localização e sem o original.
-        {DEMO && " No modo demonstração as fotos ficam só neste navegador."}
-      </p>
-
-      {status && (
-        <div className="mt-4 panel p-4 flex items-center justify-between gap-3 flex-wrap">
-          <span className="flex items-center gap-3 mono text-[13px] text-ice">
-            <span className="rec-dot" />
-            {status}
+      {!DEMO && (
+        <p className="mt-2 text-[13px] text-muted flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span>
+            Google Fotos de: <span className="text-ice">{account ?? "a conta do login"}</span>
           </span>
-          <button className="btn btn-sm btn-rec" onClick={() => (cancel.current.cancelled = true)}>
-            cancelar
+          <button
+            className="label underline underline-offset-4 hover:text-ice"
+            disabled={busy}
+            onClick={() =>
+              chooseAccount(
+                (email) => {
+                  setAccount(email ?? "outra conta");
+                  useStore.getState().toast(`Google Fotos: ${email ?? "outra conta"}. Agora clique em escolher.`);
+                },
+                (m) => setPick({ kind: "error", msg: m }),
+              )
+            }
+          >
+            trocar conta
           </button>
-        </div>
+          {account && (
+            <button
+              className="label underline underline-offset-4 hover:text-ice"
+              onClick={() => {
+                resetPhotosAccount();
+                setAccount(null);
+              }}
+            >
+              voltar para a do login
+            </button>
+          )}
+          <span className="hidden md:inline">· cópia de 1600 px em WebP, sem localização e sem o original</span>
+        </p>
       )}
 
-      <div className="mt-6 grid xl:grid-cols-[1fr_420px] gap-6">
-        {/* ───── calendário do ano com miniaturas ───── */}
-        <section>
-          <div className="flex items-center gap-2 mb-3">
-            <button className="btn btn-sm" onClick={() => setYear((y) => y - 1)} aria-label="Ano anterior">
-              ◂
-            </button>
-            <span className="display text-3xl px-2">{year}</span>
-            <button className="btn btn-sm" onClick={() => setYear((y) => y + 1)} aria-label="Próximo ano">
-              ▸
-            </button>
-            <span className="label ml-auto">{photos.filter((p) => p.date.startsWith(String(year))).length} fotos no ano</span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {MONTHS.map((m) => {
-              const { lead, n } = yearDays(m);
-              return (
-                <div key={m} className="panel p-2">
-                  <div className="display text-lg text-ice px-1 capitalize">{fmt(new Date(year, m, 1), "MMMM")}</div>
-                  <div className="grid grid-cols-7 gap-[2px] mt-1">
-                    {["s", "t", "q", "q", "s", "s", "d"].map((d, i) => (
-                      <span key={i} className="mono text-[9px] text-dim text-center uppercase">
-                        {d}
-                      </span>
-                    ))}
-                    {Array.from({ length: lead }, (_, i) => (
-                      <span key={`l${i}`} />
-                    ))}
-                    {Array.from({ length: n }, (_, i) => {
-                      const d = ymd(new Date(year, m, i + 1));
-                      const list = byDay.get(d);
-                      const thumb = list ? urls[list[0].thumbPath] : null;
-                      const isSel = d === day;
-                      const isToday = d === todayStr();
-                      return (
-                        <button
-                          key={d}
-                          onClick={() => setDay(d)}
-                          className={`relative aspect-square overflow-hidden text-[10px] mono ${isSel ? "outline outline-2 outline-ice z-[1]" : ""} ${list ? "" : "bg-white/[0.03] hover:bg-white/10"}`}
-                          aria-label={`${d}${list ? `, ${list.length} foto(s)` : ""}`}
-                        >
-                          {thumb && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={thumb} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
-                          )}
-                          <span className={`relative ${thumb ? "text-white drop-shadow-[0_1px_2px_#000]" : isToday ? "text-rec" : "text-muted"}`}>{i + 1}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+      {pick && <PickPanel pick={pick} onCancel={() => (cancel.current.cancelled = true)} onRetry={() => fromGoogle(null)} onClose={() => setPick(null)} />}
 
-        {/* ───── dia escolhido ───── */}
-        <aside className="xl:sticky xl:top-20 h-fit">
-          <div className="panel">
-            <div className="panel-head">
-              <div>
-                <div className="label">dia escolhido</div>
-                <div className="display text-xl">{longDay(day)}</div>
+      {/* ───── o ano numa tela ───── */}
+      <div className="mt-3 flex items-center gap-2 shrink-0">
+        <button className="btn btn-sm" onClick={() => setYear((y) => y - 1)} aria-label="Ano anterior">
+          ◂
+        </button>
+        <span className="display text-2xl px-1">{year}</span>
+        <button className="btn btn-sm" onClick={() => setYear((y) => y + 1)} aria-label="Próximo ano">
+          ▸
+        </button>
+        <span className="label ml-auto">{photos.filter((p) => p.date.startsWith(String(year))).length} fotos no ano</span>
+      </div>
+      <div className="mt-2 flex-1 min-h-[420px] lg:min-h-0 grid grid-cols-3 lg:grid-cols-4 grid-rows-4 lg:grid-rows-3 gap-1.5 sm:gap-2.5">
+        {Array.from({ length: 12 }, (_, m) => {
+          const first = new Date(year, m, 1);
+          const lead = (first.getDay() + 6) % 7;
+          const n = new Date(year, m + 1, 0).getDate();
+          return (
+            <div key={m} className="panel p-1 sm:p-1.5 flex flex-col min-h-0">
+              <div className="display text-[13px] sm:text-[15px] text-ice px-0.5 capitalize leading-none mb-1">{fmt(first, "MMMM")}</div>
+              <div className="grid grid-cols-7 grid-rows-6 gap-px flex-1 min-h-0">
+                {Array.from({ length: lead }, (_, i) => (
+                  <span key={`l${i}`} />
+                ))}
+                {Array.from({ length: n }, (_, i) => {
+                  const d = ymd(new Date(year, m, i + 1));
+                  const list = byDay.get(d);
+                  const thumb = list ? urls[list[0].thumbPath] : null;
+                  const isToday = d === todayStr();
+                  return (
+                    <button
+                      key={d}
+                      onClick={() => setDay(d)}
+                      className={`relative min-h-0 overflow-hidden text-[9px] sm:text-[10.5px] mono leading-none ${list ? "" : "bg-white/[0.03] hover:bg-glow2/40"} ${isToday ? "outline outline-1 outline-rec" : ""}`}
+                      aria-label={`${d}${list ? `, ${list.length} foto(s)` : ""}`}
+                    >
+                      {thumb && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={thumb} alt="" className="absolute inset-0 w-full h-full object-cover" loading="lazy" />
+                      )}
+                      <span className={`relative ${thumb ? "text-white drop-shadow-[0_1px_2px_#000]" : isToday ? "text-rec" : "text-muted"}`}>{i + 1}</span>
+                    </button>
+                  );
+                })}
               </div>
-              <button className="btn btn-sm" onClick={() => useStore.getState().openDossier(day)}>
-                dossiê ▸
-              </button>
             </div>
-            <div className="p-3">{selected.length ? <DayPhotos list={selected} /> : <Empty>Sem fotos neste dia.</Empty>}</div>
-          </div>
-        </aside>
+          );
+        })}
       </div>
 
+      {day && (
+        <Modal
+          size="lg"
+          onClose={() => setDay(null)}
+          kicker={`memórias · ${(byDay.get(day) ?? []).length} foto(s)`}
+          title={longDay(day)}
+          footer={
+            <>
+              <button className="btn" onClick={() => (useStore.getState().openDossier(day), setDay(null))}>
+                ver o dia inteiro
+              </button>
+              <button className="btn" onClick={() => openFiles(day)}>
+                enviar do aparelho
+              </button>
+              {!DEMO && (
+                <button className="btn btn-primary" onClick={() => fromGoogle(day)} disabled={busy}>
+                  escolher no Google Fotos
+                </button>
+              )}
+            </>
+          }
+        >
+          {(byDay.get(day) ?? []).length ? <DayPhotos list={byDay.get(day)!} /> : <Empty>Sem fotos neste dia. Adicione pelos botões abaixo.</Empty>}
+        </Modal>
+      )}
+
       {queue.length > 0 && <Review queue={queue} setQueue={setQueue} />}
+    </div>
+  );
+}
+
+/** onde o Google Fotos está: abrindo, esperando a escolha, copiando, ou erro com "tentar de novo" */
+function PickPanel({ pick, onCancel, onRetry, onClose }: { pick: NonNullable<Pick>; onCancel: () => void; onRetry: () => void; onClose: () => void }) {
+  if (pick.kind === "error")
+    return (
+      <div className="mt-3 panel !border-rec/60 p-3 flex items-start justify-between gap-3 flex-wrap">
+        <p className="text-sm text-[#ffc9c5] flex-1 min-w-[240px]">⚠ {pick.msg}</p>
+        <span className="flex gap-2">
+          <button className="btn btn-sm btn-primary" onClick={onRetry}>
+            tentar de novo
+          </button>
+          <button className="btn btn-sm" onClick={onClose}>
+            fechar
+          </button>
+        </span>
+      </div>
+    );
+  const wait = pick.kind === "waiting" ? Math.round((Date.now() - pick.since) / 1000) : 0;
+  return (
+    <div className="mt-3 panel p-3 space-y-2">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <span className="flex items-center gap-3 mono text-[13px] text-ice">
+          <span className="rec-dot" />
+          {pick.kind === "opening" && "abrindo o Google Fotos…"}
+          {pick.kind === "waiting" && `escolha as fotos no Google Fotos e toque em Concluído · ${wait}s`}
+          {pick.kind === "reading" && "lendo a seleção…"}
+          {pick.kind === "copying" && `copiando ${pick.n} de ${pick.total} (1600 px, WebP, sem localização)…`}
+        </span>
+        {(pick.kind === "opening" || pick.kind === "waiting") && (
+          <button className="btn btn-sm btn-rec" onClick={onCancel}>
+            cancelar
+          </button>
+        )}
+      </div>
+      {pick.kind === "waiting" && (
+        <p className="text-[13px] text-muted">
+          {pick.blocked ? "O navegador não deixou abrir a janela. " : "A janela não apareceu ou ficou em branco? "}
+          <a className="text-ice underline underline-offset-4" href={pick.uri} target="_blank" rel="noopener">
+            abra o Google Fotos por aqui
+          </a>
+          {wait > 45 && " · Se a janela fechou sem você escolher, cancele e tente de novo."}
+        </p>
+      )}
     </div>
   );
 }

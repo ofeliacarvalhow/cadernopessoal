@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DEMO } from "@/lib/config";
 import { addDaysStr, fmt, fromYmd, longDay, todayStr, weekRange, ymd } from "@/lib/dates";
 import { groupById, useStore } from "@/lib/store";
-import { localDay, onDay, pending, whenLabel } from "@/lib/tasks";
+import { byWhen, doneOnDay, doneTime, isDone, isOnAgenda, onDay, pending, statusOf, whenLabel } from "@/lib/tasks";
 import type { AreaId } from "@/lib/types";
-import { AREAS, Rec, Timecode } from "./ui";
+import { AREAS, Rec, SLOGAN, Timecode, Wordmark } from "./ui";
 
 type Register = (id: AreaId, el: HTMLElement | null) => void;
 
@@ -25,7 +25,7 @@ export function ControlRoom({ onOpen, registerMonitor }: { onOpen: (id: AreaId, 
     return (
       <button
         ref={(el) => registerMonitor(id, el)}
-        className={`monitor ${cls}`}
+        className={`monitor min-h-0 ${cls}`}
         onClick={(e) => onOpen(id, e.currentTarget)}
         aria-label={`Abrir ${meta.name}`}
       >
@@ -51,44 +51,48 @@ export function ControlRoom({ onOpen, registerMonitor }: { onOpen: (id: AreaId, 
   };
 
   return (
-    <main className="min-h-dvh pb-28">
-      <div className="max-w-[1500px] mx-auto px-3 sm:px-6">
-        {/* ───── cabeçalho ───── */}
-        <header className="pt-4 sm:pt-6 pb-4 border-b border-line">
+    <main className="min-h-dvh pb-24 lg:pb-[68px] lg:h-dvh lg:min-h-0 lg:overflow-hidden flex flex-col">
+      <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 lg:flex-1 lg:min-h-0 flex flex-col">
+        {/* ───── cabeçalho: tudo alinhado na linha de cima ───── */}
+        <header className="pt-3 sm:pt-4 pb-3 border-b border-line shrink-0">
           <div className="flex items-center justify-between gap-3 label">
-            <span className="flex items-center gap-3">
+            <span className="flex items-center gap-3 min-w-0">
               <Rec />
-              <span className="hidden sm:inline">CH 00 · sala de controle</span>
+              <span className="hidden sm:inline truncate">CH 00 · sala de controle</span>
               {DEMO && <span className="tag text-amber">modo demonstração</span>}
             </span>
-            <Timecode className="text-ice text-[13px]" />
+            <span className="flex items-center gap-4 shrink-0">
+              <Timecode className="text-ice text-[13px] hidden sm:inline" />
+              <button className="flex items-center gap-2.5 text-left group" onClick={(e) => onOpen("perfil", e.currentTarget)} aria-label="Abrir o perfil">
+                <span className="w-8 h-8 bg-panel2 border border-line2 overflow-hidden grid place-items-center shrink-0">
+                  {avatar ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={avatar} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <span className="display text-base text-ice">{(profile.nick || "?").slice(0, 1)}</span>
+                  )}
+                </span>
+                <span className="leading-tight">
+                  <span className="block text-[9.5px]">no ar</span>
+                  <span className="block display text-[15px] tracking-[0.04em] text-text group-hover:text-ice normal-case">{profile.nick || "sem nome"}</span>
+                </span>
+              </button>
+            </span>
           </div>
-          <div className="mt-4 flex items-end justify-between gap-4 flex-wrap">
-            <div>
-              <h1 className="display text-[44px] leading-[0.9] sm:text-7xl lg:text-8xl glow-text">Horário Nobre</h1>
-              <p className="mt-2 text-muted text-sm sm:text-base italic">redação de madrugada vista pela tela de quem grava</p>
+          <div className="mt-2 lg:mt-1 flex items-end gap-x-6 gap-y-1 flex-wrap">
+            <h1 className="m-0">
+              <Wordmark className="text-[64px] sm:text-[88px] lg:text-[clamp(56px,10.5vh,104px)]" />
+            </h1>
+            <div className="pb-2 min-w-0">
+              <p className="text-ice/85 text-[13.5px] sm:text-[15px]">{SLOGAN}</p>
+              <p className="mt-1 label">{longDay(today)}</p>
             </div>
-            <button className="flex items-center gap-3 text-left group" onClick={(e) => onOpen("perfil", e.currentTarget)}>
-              <span className="viewfinder w-12 h-12 sm:w-14 sm:h-14 bg-panel2 border border-line2 overflow-hidden grid place-items-center">
-                {avatar ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={avatar} alt="" className="w-full h-full object-cover" />
-                ) : (
-                  <span className="display text-xl text-ice">{(profile.nick || "?").slice(0, 1)}</span>
-                )}
-              </span>
-              <span>
-                <span className="label block">no ar</span>
-                <span className="display text-xl group-hover:text-ice">{profile.nick || "sem nome"}</span>
-              </span>
-            </button>
           </div>
-          <div className="mt-3 label">{longDay(today)}</div>
         </header>
 
-        {/* ───── parede de monitores ───── */}
+        {/* ───── parede de monitores: no computador cabe numa tela só ───── */}
         <section
-          className="mt-5 grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4 auto-rows-[158px] sm:auto-rows-[200px] lg:auto-rows-[215px]"
+          className="mt-3 lg:mt-4 grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4 auto-rows-[158px] sm:auto-rows-[200px] lg:auto-rows-auto lg:grid-rows-3 lg:flex-1 lg:min-h-0"
           aria-label="Monitores"
         >
           {mon("pauta", "col-span-2 row-span-2", <PautaPreview today={today} />)}
@@ -101,9 +105,9 @@ export function ControlRoom({ onOpen, registerMonitor }: { onOpen: (id: AreaId, 
           <TestPattern today={today} />
         </section>
 
-        <footer className="mt-10 pt-5 border-t border-line flex items-center justify-between gap-4 flex-wrap">
+        <footer className="mt-10 pt-5 border-t border-line flex items-center justify-between gap-4 flex-wrap lg:hidden">
           <span className="display text-2xl text-muted">Fim da transmissão</span>
-          <span className="label">horário nobre · uso pessoal</span>
+          <span className="label">miravision · uso pessoal</span>
         </footer>
       </div>
     </main>
@@ -129,19 +133,20 @@ function ScreenHead({ left, right }: { left: ReactNode; right?: ReactNode }) {
 function PautaPreview({ today }: { today: string }) {
   const tasks = useStore((s) => s.tasks);
   const groups = useStore((s) => s.groups);
-  const list = useMemo(() => pending(tasks), [tasks]);
-  const late = list.filter((t) => t.date && t.date < today).length;
-  const todayCount = list.filter((t) => t.date === today).length;
+  const pend = useMemo(() => pending(tasks).length, [tasks]);
+  const list = useMemo(() => tasks.filter((t) => isOnAgenda(t)).sort(byWhen), [tasks]);
+  const late = list.filter((t) => statusOf(t) === "nao_fiz").length;
+  const todayCount = list.filter((t) => t.date === today && statusOf(t) !== "nao_fiz").length;
   return (
     <>
-      <ScreenHead left={<>em pauta · {list.length} pendentes</>} right={late ? <span className="text-[#ff8f88]">{late} atrasada{late > 1 ? "s" : ""}</span> : <Rec label="ao vivo" />} />
-      <div className="display text-[26px] sm:text-4xl mt-2 text-white">
+      <ScreenHead left={<>em pauta · {pend} pendência{pend === 1 ? "" : "s"}</>} right={late ? <span className="text-[#ff8f88]">{late} não fiz</span> : <Rec label="ao vivo" />} />
+      <div className="display text-[26px] sm:text-4xl lg:text-[clamp(22px,4vh,36px)] mt-1.5 text-white">
         {todayCount ? `${todayCount} para hoje` : "Hoje está livre"}
       </div>
       <ul className="mt-3 flex-1 min-h-0 overflow-hidden space-y-1.5 sm:space-y-2">
         {list.slice(0, 7).map((t) => {
           const g = groupById(groups, t.groupId);
-          const isLate = t.date && t.date < today;
+          const isLate = statusOf(t) === "nao_fiz";
           return (
             <li key={t.id} className="flex items-center gap-2.5 text-[13.5px] sm:text-[15px]">
               <span className="w-2 h-2 shrink-0" style={{ background: g?.color ?? "#5d6880" }} />
@@ -174,7 +179,7 @@ function CalPreview({ today }: { today: string }) {
               <span className={`display text-lg sm:text-2xl ${isToday ? "text-white" : "text-ice"}`}>{fmt(d, "d")}</span>
               <div className="mt-auto flex flex-col gap-[3px]">
                 {items.slice(0, 4).map((t) => (
-                  <span key={t.id} className="h-[4px] sm:h-[5px]" style={{ background: groupById(groups, t.groupId)?.color ?? "#5d6880", opacity: t.done ? 0.4 : 1 }} />
+                  <span key={t.id} className="h-[4px] sm:h-[5px]" style={{ background: groupById(groups, t.groupId)?.color ?? "#5d6880", opacity: isDone(t) ? 0.4 : 1 }} />
                 ))}
               </div>
             </div>
@@ -208,7 +213,11 @@ function ArquivoPreview() {
   const tasks = useStore((s) => s.tasks);
   const groups = useStore((s) => s.groups);
   const week = weekRange(new Date());
-  const done = tasks.filter((t) => !t.deletedAt && t.done && t.doneAt && new Date(t.doneAt) >= week.start && new Date(t.doneAt) <= week.end);
+  const done = tasks.filter((t) => {
+    if (t.deletedAt || !isDone(t)) return false;
+    const at = doneTime(t);
+    return at !== null && new Date(at) >= week.start && new Date(at) <= week.end;
+  });
   const per = groups
     .map((g) => ({ g, n: done.filter((t) => t.groupId === g.id).length }))
     .filter((x) => x.n)
@@ -296,7 +305,7 @@ function PerfilPreview() {
 /** monitor decorativo: barras de cor, canal e hora */
 function TestPattern({ today }: { today: string }) {
   const tasks = useStore((s) => s.tasks);
-  const doneToday = tasks.filter((t) => t.done && t.doneAt && localDay(t.doneAt) === today && !t.deletedAt).length;
+  const doneToday = doneOnDay(tasks, today).length;
   return (
     <div className="monitor !cursor-default" aria-hidden>
       <div className="screen !bg-black">

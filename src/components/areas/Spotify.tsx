@@ -85,7 +85,7 @@ export function Spotify() {
 
   return (
     <div>
-      <SectionTitle kicker="CH 06 · trilha da madrugada" title="Spotify" right={<span className={`onair text-sm ${activeP ? "" : "off"}`}>on air</span>} />
+      <SectionTitle kicker="CH 06 · trilha sonora" title="Spotify" right={<span className={`onair text-sm ${activeP ? "" : "off"}`}>on air</span>} />
 
       <div className={`mt-6 grid ${spotifyConfigured() ? "lg:grid-cols-2" : "max-w-2xl"} gap-6`}>
         {/* ───── links colados ───── */}

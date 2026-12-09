@@ -9,7 +9,7 @@
 
 import { errMsg } from "@/lib/errors";
 import { suggestGroup } from "./classifier";
-import { addDaysStr, addMinutes, pad, ymd } from "./dates";
+import { addDaysStr, addMinutes, fromYmd, pad, ymd } from "./dates";
 import { gfetch, GoogleAuthError } from "./google";
 import { blankTask, useStore } from "./store";
 import type { Profile, Task } from "./types";
@@ -24,6 +24,9 @@ interface GEvent {
   id: string;
   etag: string;
   iCalUID?: string;
+  recurringEventId?: string;
+  originalStartTime?: { date?: string; dateTime?: string };
+  recurrence?: string[];
   status?: string;
   summary?: string;
   description?: string;
@@ -173,16 +176,26 @@ function fromGoogle(ev: GEvent): Partial<Task> {
 // ───────── sincronização ─────────
 let running = false;
 
-async function pullCalendar(cal: string, token: string | null): Promise<{ events: GEvent[]; next: string | null }> {
+/** quanto do Google entra: um ano para trás e uns 12 meses para a frente */
+const PAST_DAYS = 365;
+const FUTURE_DAYS = 365;
+export const horizonDate = (now = new Date()) => ymd(new Date(now.getTime() + FUTURE_DAYS * 864e5));
+
+async function pullCalendar(cal: string, token: string | null, window?: { min: string; max: string }): Promise<{ events: GEvent[]; next: string | null }> {
   const events: GEvent[] = [];
-  let syncToken = token;
+  let syncToken = window ? null : token;
   let pageToken: string | undefined;
   let next: string | null = null;
   let pages = 0;
   for (;;) {
     const q = new URLSearchParams({ singleEvents: "true", showDeleted: "true", maxResults: "250" });
     if (syncToken) q.set("syncToken", syncToken);
-    else q.set("timeMin", new Date(Date.now() - 365 * 864e5).toISOString());
+    else {
+      // com syncToken o Google não aceita limites de data; sem ele, limita os dois lados
+      q.set("timeMin", window?.min ?? new Date(Date.now() - PAST_DAYS * 864e5).toISOString());
+      q.set("timeMax", window?.max ?? new Date(Date.now() + FUTURE_DAYS * 864e5).toISOString());
+      if (window) q.set("showDeleted", "false");
+    }
     if (pageToken) q.set("pageToken", pageToken);
     const r = await gfetch(`${evUrl(cal)}?${q}`);
     if (r.status === 410) {
@@ -198,7 +211,7 @@ async function pullCalendar(cal: string, token: string | null): Promise<{ events
     events.push(...(data.items ?? []));
     pageToken = data.nextPageToken;
     next = data.nextSyncToken ?? next;
-    if (!pageToken || ++pages > 40) break;
+    if (!pageToken || ++pages > 60) break;
   }
   return { events, next };
 }
@@ -215,6 +228,7 @@ export async function syncGoogleCalendar(opts: { full?: boolean } = {}): Promise
     const p0 = useStore.getState().profile;
     const cals = syncedCalendars(p0);
     const tokens: Record<string, string> = {};
+    const horizon = horizonDate();
 
     // ───── 1. puxa de todas as agendas ─────
     const all: Array<{ ev: GEvent; cal: string }> = [];
@@ -224,13 +238,27 @@ export async function syncGoogleCalendar(opts: { full?: boolean } = {}): Promise
       const { events, next } = await pullCalendar(cal, prev);
       for (const ev of events) all.push({ ev, cal });
       if (next) tokens[cal] = next;
+      // o limite de 12 meses andou: busca a faixa nova, que o token incremental não traz
+      const old = p0.gcalHorizon;
+      if (prev && old && old < horizon) {
+        const w = await pullCalendar(cal, null, { min: fromYmd(old).toISOString(), max: fromYmd(horizon).toISOString() });
+        for (const ev of w.events) all.push({ ev, cal });
+      }
     }
     // eventos vivos primeiro: um evento movido de uma agenda para outra aparece
     // como cancelado na antiga e não pode ir para a lixeira por isso
     all.sort((a, b) => Number(a.ev.status === "cancelled") - Number(b.ev.status === "cancelled"));
-    for (const { ev, cal } of all) pulled += applyRemote(ev, cal);
+    pulled = applyRemoteBatch(all, horizon);
+
+    // itens importados além dos 12 meses saem só daqui (nada muda no Google)
+    const far = useStore
+      .getState()
+      .tasks.filter((t) => t.gcalId && t.date && t.date > horizon && t.gcalSyncedAt === t.updatedAt && !t.deletedAt)
+      .map((t) => t.id);
+    useStore.getState().dropLocal(far);
 
     // ───── 2. envia para o Google ─────
+    const done: Task[] = [];
     for (const t of [...useStore.getState().tasks]) {
       const p = useStore.getState().profile;
       const cal = t.gcalId ? calendarOf(t, p) : real(t.gcalCalendarId ?? defaultCalendar(p), p);
@@ -278,18 +306,20 @@ export async function syncGoogleCalendar(opts: { full?: boolean } = {}): Promise
       }
       pushed++;
       const cur = useStore.getState().tasks.find((x) => x.id === t.id) ?? t;
-      useStore.getState().putTaskRaw({
+      done.push({
         ...cur,
         gcalId: ev!.id,
         gcalEtag: ev!.etag,
         gcalCalendarId: cal,
         gcalIcalUid: ev!.iCalUID ?? cur.gcalIcalUid,
+        gcalRecurringId: ev!.recurringEventId ?? cur.gcalRecurringId,
         gcalSyncedAt: t.updatedAt,
       });
     }
+    useStore.getState().putTasksRaw(done);
 
     const at = new Date().toISOString();
-    useStore.getState().updateProfile({ gcalSyncTokens: tokens, gcalSyncToken: null, gcalLastSync: at });
+    useStore.getState().updateProfile({ gcalSyncTokens: tokens, gcalSyncToken: null, gcalLastSync: at, gcalHorizon: horizon });
     let msg = `${cals.length} agenda${cals.length > 1 ? "s" : ""} · recebidos ${pulled} · enviados ${pushed} · removidos ${removed}`;
     if (readOnly) msg += ` · ${readOnly} sem permissão de edição`;
     useStore.getState().setGcalStatus({ state: "ok", msg });
@@ -303,67 +333,93 @@ export async function syncGoogleCalendar(opts: { full?: boolean } = {}): Promise
   }
 }
 
-/** aplica um evento do Google; devolve 1 se mudou algo aqui */
-function applyRemote(ev: GEvent, cal: string): number {
+/** aplica os eventos do Google de uma vez; devolve quantos mudaram algo aqui */
+function applyRemoteBatch(list: Array<{ ev: GEvent; cal: string }>, horizon: string): number {
   const st = useStore.getState();
   const p = st.profile;
-  if (ev.eventType && ev.eventType !== "default") return 0; // aniversários, fora do escritório etc.
-  const hnId = ev.extendedProperties?.private?.hnId;
-  const here = (t: Task) => t.gcalId === ev.id && calendarOf(t, p) === cal;
-  const local = st.tasks.find((t) => (hnId && t.id === hnId) || here(t));
   const stamp = new Date().toISOString();
+  // índices para não varrer a lista inteira a cada evento
+  const cur = new Map(st.tasks.map((t) => [t.id, t]));
+  const key = (id: string, cal: string) => `${cal}|${id}`;
+  const byG = new Map<string, string>();
+  const byIcal = new Map<string, Array<{ id: string; cal: string }>>();
+  const index = (t: Task) => {
+    if (t.gcalId) byG.set(key(t.gcalId, calendarOf(t, p)), t.id);
+    if (t.gcalIcalUid && !t.deletedAt) byIcal.set(t.gcalIcalUid, [...(byIcal.get(t.gcalIcalUid) ?? []), { id: t.id, cal: calendarOf(t, p) }]);
+  };
+  st.tasks.forEach(index);
+  const changed = new Map<string, Task>();
+  const put = (t: Task) => {
+    cur.set(t.id, t);
+    changed.set(t.id, t);
+    index(t);
+  };
 
-  if (ev.status === "cancelled") {
-    if (local && here(local) && !local.deletedAt) {
-      st.putTaskRaw({ ...local, deletedAt: stamp, gcalId: null, gcalEtag: null, gcalSyncedAt: null, updatedAt: stamp });
-      return 1;
+  for (const { ev, cal } of list) {
+    if (ev.eventType && ev.eventType !== "default") continue; // aniversários, fora do escritório etc.
+    const hnId = ev.extendedProperties?.private?.hnId;
+    const gid = byG.get(key(ev.id, cal));
+    const local = (hnId && cur.get(hnId)) || (gid ? cur.get(gid) : undefined);
+    const here = (t: Task) => t.gcalId === ev.id && calendarOf(t, p) === cal;
+
+    if (ev.status === "cancelled") {
+      if (local && here(local) && !local.deletedAt) put({ ...local, deletedAt: stamp, gcalId: null, gcalEtag: null, gcalSyncedAt: null, updatedAt: stamp });
+      continue;
     }
-    return 0;
-  }
-  if (!ev.start) return 0;
+    if (!ev.start) continue;
 
-  if (local) {
-    if (local.gcalEtag === ev.etag && here(local)) return 0;
-    if (local.deletedAt) return 0; // a lixeira vence: o envio apaga lá
-    const dirty = local.gcalSyncedAt !== local.updatedAt;
-    if (dirty && ev.updated && Date.parse(ev.updated) < Date.parse(local.updatedAt)) return 0; // a versão daqui é mais nova
+    if (local) {
+      if (local.gcalEtag === ev.etag && here(local)) continue;
+      if (local.deletedAt) continue; // a lixeira vence: o envio apaga lá
+      const dirty = local.gcalSyncedAt !== local.updatedAt;
+      if (dirty && ev.updated && Date.parse(ev.updated) < Date.parse(local.updatedAt)) continue; // a versão daqui é mais nova
+      const f = fromGoogle(ev);
+      const doneAt = f.done ? (local.done ? local.doneAt : stamp) : null;
+      put({
+        ...local,
+        ...f,
+        doneAt,
+        gcalId: ev.id,
+        gcalEtag: ev.etag,
+        gcalCalendarId: cal,
+        gcalIcalUid: ev.iCalUID ?? local.gcalIcalUid,
+        gcalRecurringId: ev.recurringEventId ?? local.gcalRecurringId ?? null,
+        updatedAt: stamp,
+        gcalSyncedAt: stamp,
+      });
+      continue;
+    }
+
     const f = fromGoogle(ev);
-    const doneAt = f.done ? (local.done ? local.doneAt : stamp) : null;
-    st.putTaskRaw({
-      ...local,
-      ...f,
-      doneAt,
-      gcalId: ev.id,
-      gcalEtag: ev.etag,
-      gcalCalendarId: cal,
-      gcalIcalUid: ev.iCalUID ?? local.gcalIcalUid,
-      updatedAt: stamp,
-      gcalSyncedAt: stamp,
-    });
-    return 1;
+    // além dos 12 meses não entra (o limite anda sozinho com o tempo)
+    if (f.date && f.date > horizon) continue;
+    // o mesmo evento já veio por outra agenda (por exemplo, um convite entre as duas contas)
+    if (ev.iCalUID && (byIcal.get(ev.iCalUID) ?? []).some((x) => x.cal !== cal && !cur.get(x.id)?.deletedAt)) {
+      // ocorrências de uma série têm o mesmo iCalUID: compara também o dia
+      const same = (byIcal.get(ev.iCalUID) ?? []).some((x) => x.cal !== cal && cur.get(x.id)?.date === f.date);
+      if (same || !ev.recurringEventId) continue;
+    }
+
+    const sug = suggestGroup(f.title ?? "", st.groups, st.profile.learning);
+    put(
+      blankTask({
+        ...(hnId ? { id: hnId } : {}),
+        kind: (ev.extendedProperties?.private?.hnKind as Task["kind"]) ?? "event",
+        ...f,
+        groupId: sug?.groupId ?? null,
+        doneAt: f.done ? stamp : null,
+        gcalId: ev.id,
+        gcalEtag: ev.etag,
+        gcalCalendarId: cal,
+        gcalIcalUid: ev.iCalUID ?? null,
+        gcalRecurringId: ev.recurringEventId ?? null,
+        updatedAt: stamp,
+        gcalSyncedAt: stamp,
+      }),
+    );
   }
-
-  // o mesmo evento já veio por outra agenda (por exemplo, um convite entre as duas contas)
-  if (ev.iCalUID && st.tasks.some((t) => !t.deletedAt && t.gcalIcalUid === ev.iCalUID && calendarOf(t, p) !== cal)) return 0;
-
-  const f = fromGoogle(ev);
-  const sug = suggestGroup(f.title ?? "", st.groups, st.profile.learning);
-  st.putTaskRaw(
-    blankTask({
-      ...(hnId ? { id: hnId } : {}),
-      kind: (ev.extendedProperties?.private?.hnKind as Task["kind"]) ?? "event",
-      ...f,
-      groupId: sug?.groupId ?? null,
-      doneAt: f.done ? stamp : null,
-      gcalId: ev.id,
-      gcalEtag: ev.etag,
-      gcalCalendarId: cal,
-      gcalIcalUid: ev.iCalUID ?? null,
-      updatedAt: stamp,
-      gcalSyncedAt: stamp,
-    }),
-  );
-  return 1;
+  st.putTasksRaw([...changed.values()]);
+  return changed.size;
 }
 
 /** muda um item de agenda (ex.: da conta principal para a secundária) */

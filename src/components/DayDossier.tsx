@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { addDaysStr, longDay, todayStr } from "@/lib/dates";
-import { groupById, useStore } from "@/lib/store";
-import { doneOnDay, hhmm, onDay, whenLabel } from "@/lib/tasks";
+import { useStore } from "@/lib/store";
+import { doneOnDay, doneTime, hhmm, onDay, statusOf, whenLabel } from "@/lib/tasks";
 import type { Photo } from "@/lib/types";
 import { QuickAdd } from "./QuickAdd";
-import { Empty, GroupTag, Sheet } from "./ui";
+import { ColorPick, DoneControls, KindToggle } from "./ItemBits";
+import { Empty, Modal } from "./ui";
 
 /** dossiê do dia: o que estava marcado, o que foi feito e quando, fotos e anotação livre */
 export function DayDossier() {
@@ -14,19 +15,18 @@ export function DayDossier() {
   const open = useStore((s) => s.openDossier);
   if (!date) return null;
   return (
-    <Sheet open wide onClose={() => open(null)} kicker={date === todayStr() ? "hoje" : date < todayStr() ? "arquivo do dia" : "dia na grade"} title={longDay(date)}>
+    <Modal size="lg" onClose={() => open(null)} kicker={date === todayStr() ? "hoje" : date < todayStr() ? "arquivo do dia" : "dia na grade"} title={longDay(date)}>
       <DayBody date={date} />
-    </Sheet>
+    </Modal>
   );
 }
 
 export function DayBody({ date }: { date: string }) {
   const tasks = useStore((s) => s.tasks);
-  const groups = useStore((s) => s.groups);
   const photos = useStore((s) => s.photos);
   const urls = useStore((s) => s.urls);
   const note = useStore((s) => s.notes[date]?.text ?? "");
-  const { openTask, openDossier, setNote, toggleDone, ensureUrls } = useStore.getState();
+  const { openTask, openDossier, setNote, ensureUrls } = useStore.getState();
   const [text, setText] = useState(note);
   const [view, setView] = useState<Photo | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -48,8 +48,8 @@ export function DayBody({ date }: { date: string }) {
   };
 
   return (
-    <div className="space-y-7">
-      <div className="flex items-center gap-2">
+    <div className="grid lg:grid-cols-2 gap-x-8 gap-y-6 items-start">
+      <div className="flex items-center gap-2 lg:col-span-2">
         <button className="btn btn-sm" onClick={() => openDossier(addDaysStr(date, -1))}>
           ◂ dia anterior
         </button>
@@ -69,16 +69,20 @@ export function DayBody({ date }: { date: string }) {
           <ul className="divide-y divide-line border-y border-line">
             {scheduled.map((t) => (
               <li key={t.id} className="py-2.5 flex gap-3 items-start">
-                <input type="checkbox" className="check mt-0.5" checked={t.done} onChange={() => toggleDone(t.id)} aria-label="Concluir" />
-                <button className="text-left min-w-0 flex-1" onClick={() => openTask(t.id)}>
-                  <span className={`block ${t.done ? "line-through text-muted" : ""}`}>{t.title}</span>
+                <span className="mt-0.5">
+                  <ColorPick t={t} />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <button className="text-left w-full" onClick={() => openTask(t.id)}>
+                    <span className={`block ${statusOf(t) === "feito" ? "text-muted" : statusOf(t) === "nao_fiz" ? "text-[#ffc1bc]" : ""}`}>{t.title}</span>
+                  </button>
                   <span className="flex flex-wrap items-center gap-2 mt-1">
                     <span className="mono text-[11px] text-ice/80">{whenLabel(t, date) || "dia todo"}</span>
-                    <GroupTag group={groupById(groups, t.groupId)} small />
-                    {t.kind === "event" && <span className="tag text-muted !text-[10px]">compromisso</span>}
+                    <KindToggle t={t} />
                   </span>
                   {t.description && <span className="block mt-1 text-sm text-muted whitespace-pre-line">{t.description}</span>}
-                </button>
+                </div>
+                <DoneControls t={t} />
               </li>
             ))}
           </ul>
@@ -98,7 +102,7 @@ export function DayBody({ date }: { date: string }) {
               <li key={t.id} className="panel p-3">
                 <button className="w-full text-left" onClick={() => openTask(t.id)}>
                   <span className="flex items-center gap-3">
-                    <span className="mono text-rec text-[13px]">{hhmm(t.doneAt!)}</span>
+                    <span className="mono text-phos text-[13px]">{hhmm(doneTime(t)!)}</span>
                     <span className="font-medium">{t.title}</span>
                   </span>
                   {t.description && <span className="block mt-1.5 text-sm text-muted whitespace-pre-line">{t.description}</span>}

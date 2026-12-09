@@ -26,9 +26,16 @@ export function fmt(d: Date | string, pattern: string): string {
   return format(date, pattern, { locale: ptBR });
 }
 
-/** "ter, 08/12" */
+/** "ter, 08/12"; com o ano quando não é o ano atual: "ter, 09/12/2025" */
 export function shortDay(s: string): string {
-  return fmt(s, "EEE, dd/MM").replace(".", "");
+  const other = s.slice(0, 4) !== String(new Date().getFullYear());
+  return fmt(s, other ? "EEE, dd/MM/yyyy" : "EEE, dd/MM").replace(".", "");
+}
+
+/** "08/12" ou "09/12/2025" quando não é o ano atual (aceita data ou timestamp ISO) */
+export function dayMonth(s: string): string {
+  const y = s.length === 10 ? s.slice(0, 4) : String(new Date(s).getFullYear());
+  return fmt(s, y !== String(new Date().getFullYear()) ? "dd/MM/yyyy" : "dd/MM");
 }
 
 /** "terça-feira, 8 de dezembro de 2026" */

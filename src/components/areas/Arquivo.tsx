@@ -2,9 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { addMonths, addWeeks } from "date-fns";
-import { fmt, monthRange, weekRange } from "@/lib/dates";
+import { dayMonth, fmt, monthRange, weekRange } from "@/lib/dates";
 import { groupById, useStore } from "@/lib/store";
-import { hhmm, localDay } from "@/lib/tasks";
+import { doneTime, hhmm, isDone, localDay } from "@/lib/tasks";
 import type { Task } from "@/lib/types";
 import { Empty, GroupTag, SectionTitle } from "../ui";
 
@@ -24,8 +24,12 @@ export function Arquivo() {
   const done = useMemo(
     () =>
       tasks
-        .filter((t) => !t.deletedAt && t.done && t.doneAt && new Date(t.doneAt) >= range.start && new Date(t.doneAt) <= range.end)
-        .sort((a, b) => (a.doneAt! < b.doneAt! ? 1 : -1)),
+        .filter((t) => {
+          if (t.deletedAt || !isDone(t)) return false;
+          const at = doneTime(t);
+          return at !== null && new Date(at) >= range.start && new Date(at) <= range.end;
+        })
+        .sort((a, b) => (doneTime(a)! < doneTime(b)! ? 1 : -1)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [tasks, range.start.getTime(), range.end.getTime()],
   );
@@ -40,7 +44,7 @@ export function Arquivo() {
 
   const byDay = new Map<string, Task[]>();
   for (const t of done) {
-    const d = localDay(t.doneAt!);
+    const d = localDay(doneTime(t)!);
     if (!byDay.has(d)) byDay.set(d, []);
     byDay.get(d)!.push(t);
   }
@@ -138,14 +142,14 @@ function ArchiveItem({ t, groupName }: { t: Task; groupName: ReturnType<typeof g
   return (
     <li className="panel p-3">
       <div className="flex items-start gap-3">
-        <span className="mono text-rec text-[13px] pt-0.5 shrink-0">{hhmm(t.doneAt!)}</span>
+        <span className="mono text-rec text-[13px] pt-0.5 shrink-0">{hhmm(doneTime(t)!)}</span>
         <div className="flex-1 min-w-0">
           <button className="text-left font-medium hover:text-ice" onClick={() => openTask(t.id)}>
             {t.title}
           </button>
           <div className="mt-1 flex flex-wrap gap-2 items-center">
             <GroupTag group={groupName} small />
-            {t.date && <span className="mono text-[11px] text-muted">marcada p/ {fmt(t.date, "dd/MM")}</span>}
+            {t.date && <span className="mono text-[11px] text-muted">marcada p/ {dayMonth(t.date)}</span>}
           </div>
           {!open ? (
             <button className="block text-left w-full mt-2 text-sm text-muted hover:text-text" onClick={() => setOpen(true)}>

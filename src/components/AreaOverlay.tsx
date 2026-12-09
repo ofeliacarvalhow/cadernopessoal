@@ -13,6 +13,9 @@ import { AREAS, Rec, Timecode } from "./ui";
 
 type Stage = "small" | "full" | "closing";
 
+/** áreas que cabem numa tela só, sem rolar a página */
+const FIT: AreaId[] = ["calendario", "memorias"];
+
 /** clarão de tubo ligando; some sozinho */
 function Flash() {
   const [on, setOn] = useState(true);
@@ -121,7 +124,13 @@ export function AreaOverlay({
               </div>
             </div>
           </header>
-          <div className="max-w-[1500px] mx-auto px-3 sm:px-6 pt-5 pb-32">
+          <div
+            className={
+              FIT.includes(area)
+                ? "max-w-[1600px] mx-auto px-3 sm:px-6 pt-3 sm:pt-4 pb-[70px] h-[calc(100dvh-3.5rem)] flex flex-col"
+                : "max-w-[1500px] mx-auto px-3 sm:px-6 pt-5 pb-32"
+            }
+          >
             {area === "pauta" && <Pauta />}
             {area === "calendario" && <Calendario />}
             {area === "agenda" && <Agenda />}
@@ -129,10 +138,12 @@ export function AreaOverlay({
             {area === "memorias" && <Memorias />}
             {area === "spotify" && <Spotify />}
             {area === "perfil" && <Perfil />}
-            <footer className="mt-14 pt-4 border-t border-line flex justify-between label">
-              <span>CH {meta.ch} · {meta.hint}</span>
-              <span>fim da transmissão</span>
-            </footer>
+            {!FIT.includes(area) && (
+              <footer className="mt-14 pt-4 border-t border-line flex justify-between label">
+                <span>CH {meta.ch} · {meta.hint}</span>
+                <span>fim da transmissão</span>
+              </footer>
+            )}
           </div>
         </div>
       )}

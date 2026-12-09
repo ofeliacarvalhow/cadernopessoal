@@ -7,6 +7,9 @@ import { useStore } from "@/lib/store";
 import type { Recurrence, Task } from "@/lib/types";
 import { DEMO } from "@/lib/config";
 import { calendarOf, defaultCalendar, knownCalendars, listCalendars, moveToCalendar, syncedCalendars } from "@/lib/gcal";
+import { statusOf } from "@/lib/tasks";
+import { DeleteDialog } from "./DeleteDialog";
+import { DoneControls } from "./ItemBits";
 import { Field, Sheet } from "./ui";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -21,8 +24,9 @@ export function TaskSheet() {
   const id = useStore((s) => s.editingTaskId);
   const task = useStore((s) => s.tasks.find((t) => t.id === s.editingTaskId) ?? null);
   const groups = useStore((s) => s.groups);
-  const { updateTask, openTask, trashTask, toggleDone, learn, openDossier } = useStore.getState();
+  const { updateTask, openTask, trashTask, learn, openDossier } = useStore.getState();
   const [draft, setDraft] = useState<Task | null>(null);
+  const [del, setDel] = useState(false);
 
   useEffect(() => {
     setDraft(task ? { ...task } : null);
@@ -49,7 +53,7 @@ export function TaskSheet() {
     <Sheet
       open
       onClose={close}
-      kicker={`${draft.kind === "event" ? "compromisso" : "tarefa"} · anotada em ${fmt(task.createdAt, "EEE, dd/MM")}`}
+      kicker={`${draft.kind === "event" ? "compromisso" : "tarefa"} · anotada em ${fmt(task.createdAt, "dd/MM/yyyy")}`}
       title={draft.title || "sem título"}
     >
       <div className="space-y-5">
@@ -170,22 +174,23 @@ export function TaskSheet() {
         )}
 
         <div className="panel p-4 space-y-4">
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              className="check"
-              checked={task.done}
-              onChange={() => {
+          <div className="flex items-center justify-between gap-3 flex-wrap">
+            <span className="display text-xl">
+              {{ feito: "Foi ao ar", nao_fiz: "Não fiz", pendente: "Pendente", agendado: "Agendado" }[statusOf(task)]}
+            </span>
+            <span
+              onClickCapture={() => {
                 save();
-                toggleDone(task.id);
                 setTimeout(() => {
                   const t = useStore.getState().tasks.find((x) => x.id === task.id);
                   if (t) setDraft({ ...t });
-                }, 0);
+                }, 30);
               }}
-            />
-            <span className="display text-xl">{task.done ? "Foi ao ar" : "Marcar como feita"}</span>
-          </label>
+            >
+              <DoneControls t={task} className="[&_.ctl-label]:!inline" />
+            </span>
+          </div>
+          {statusOf(task) === "feito" && !task.done && <p className="text-xs text-muted">Já passou, então conta como feito. Se não aconteceu, marque “não fiz”. Isso não muda nada no Google Agenda.</p>}
           {task.done && (
             <Field label="concluída em" hint="dá para corrigir a data e a hora">
               <input
@@ -209,15 +214,23 @@ export function TaskSheet() {
         </div>
 
         <div className="flex flex-wrap gap-2 justify-between pt-2">
-          <button className="btn btn-rec" onClick={() => trashTask(task.id)}>
-            jogar na lixeira
-          </button>
+          <span className="flex gap-2">
+            <button className="btn btn-rec" onClick={() => (save(), setDel(true))}>
+              apagar…
+            </button>
+            {!task.gcalId && (
+              <button className="btn btn-ghost" onClick={() => trashTask(task.id)}>
+                lixeira
+              </button>
+            )}
+          </span>
           <button className="btn btn-primary" onClick={close}>
             salvar e fechar
           </button>
         </div>
         <CalendarChoice task={task} />
       </div>
+      {del && <DeleteDialog ids={[task.id]} onClose={() => setDel(false)} />}
     </Sheet>
   );
 }
