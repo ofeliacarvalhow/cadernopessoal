@@ -4,9 +4,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { DEMO } from "@/lib/config";
 import { syncGoogleCalendar } from "@/lib/gcal";
-import { captureProviderTokens } from "@/lib/google";
 import { useStore } from "@/lib/store";
-import { signInWithGoogle, signOut, supabase } from "@/lib/supabase";
+import { goToCanonicalOrigin, signInWithGoogle, signOut, supabase } from "@/lib/supabase";
+import { GoogleBanner } from "./GoogleBanner";
+import { captureProviderTokens, listenGoogleReturn, startGoogleKeepAlive, warmGoogleClient } from "@/lib/google";
 import type { AreaId } from "@/lib/types";
 import { AreaOverlay } from "./AreaOverlay";
 import { ControlRoom } from "./ControlRoom";
@@ -39,7 +40,10 @@ export default function App() {
       useStore.getState().start(null);
       return;
     }
+    if (goToCanonicalOrigin()) return;
     const sb = supabase();
+    listenGoogleReturn();
+    void warmGoogleClient();
     const handle = async (session: Session | null) => {
       try {
         await handleInner(session);
@@ -56,16 +60,23 @@ export default function App() {
       if (session.provider_token || session.provider_refresh_token) captureProviderTokens(session).catch(() => {});
       if (started.current) return;
       started.current = true;
-      const owner = await sb.rpc("is_owner");
+      // rede instável não pode derrubar a sessão: tenta de novo antes de desistir
+      let owner = await sb.rpc("is_owner");
+      for (let i = 0; owner.error && i < 3; i++) {
+        await new Promise((r) => setTimeout(r, 800 * (i + 1)));
+        owner = await sb.rpc("is_owner");
+      }
       if (owner.error) throw owner.error;
       if (owner.data !== true) {
-        await sb.auth.signOut();
+        // e-mail não liberado: sai só deste aparelho
+        await sb.auth.signOut({ scope: "local" });
         started.current = false;
         useStore.getState().setPhase("denied");
         return;
       }
       const name = (session.user.user_metadata?.full_name as string | undefined) ?? "";
       await useStore.getState().start({ id: session.user.id, email: session.user.email ?? "", name });
+      startGoogleKeepAlive();
     };
     sb.auth.getSession().then(({ data }) => handle(data.session));
     const { data: sub } = sb.auth.onAuthStateChange((ev, session) => {
@@ -167,6 +178,7 @@ function Studio() {
       <TaskSheet />
       <DayDossier />
       <MusicBar onOpenSpotify={() => open("spotify", monitors.current.spotify ?? null)} />
+      <GoogleBanner />
       <Toasts />
       <FxLayers />
     </>

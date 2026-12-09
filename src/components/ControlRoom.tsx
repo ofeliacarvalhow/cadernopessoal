@@ -58,32 +58,39 @@ export function ControlRoom({ onOpen, registerMonitor }: { onOpen: (id: AreaId, 
     <main className="min-h-dvh pb-24 lg:pb-[68px] lg:h-dvh lg:min-h-0 lg:overflow-hidden flex flex-col">
       <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 lg:flex-1 lg:min-h-0 flex flex-col">
         {/* ───── cabeçalho: tudo alinhado na linha de cima ───── */}
-        <header className="pt-3 sm:pt-4 pb-3 border-b border-line shrink-0">
+        <header className="relative pt-3 sm:pt-4 pb-3 border-b border-line shrink-0">
           <div className="flex items-center justify-between gap-3 label">
             <span className="flex items-center gap-3 min-w-0 overflow-hidden">
               <Rec />
               <span className="hidden sm:inline truncate">CH 00 · sala de controle</span>
               {DEMO && <span className="tag text-amber min-w-0 overflow-hidden"><span className="truncate">modo demonstração</span></span>}
             </span>
-            <span className="flex items-center gap-4 shrink-0">
-              <Timecode className="text-ice text-[13px] hidden sm:inline" />
-              <button className="flex items-center gap-2.5 text-left group" onClick={(e) => onOpen("perfil", e.currentTarget)} aria-label="Abrir o perfil">
-                <span className="w-8 h-8 bg-panel2 border border-line2 overflow-hidden grid place-items-center shrink-0">
-                  {avatar ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={avatar} alt="" className="w-full h-full object-cover" />
-                  ) : (
-                    <span className="display text-base text-ice">{(profile.nick || "?").slice(0, 1)}</span>
-                  )}
+            {/* relógio, "Você está no ar," e nome com a telinha: uma coluna centralizada no canto */}
+            <span className="onair-block">
+              <span className="onair-clock" aria-label="hora">
+                <span className="onair-ghost" aria-hidden>
+                  88:88:88:88
                 </span>
-                <span className="leading-tight">
-                  <span className="block text-[9.5px]">Você está no ar,</span>
-                  <span className="block display text-[15px] tracking-[0.04em] text-text group-hover:text-ice normal-case">{profile.nick || "sem nome"}</span>
+                <Timecode className="onair-time" />
+              </span>
+              <span className="onair-label">Você está no ar,</span>
+              <button className="onair-who group" onClick={(e) => onOpen("perfil", e.currentTarget)} aria-label="Abrir o perfil">
+                <span className="onair-name">{profile.nick || "sem nome"}</span>
+                <span className="mini-crt" aria-hidden>
+                  <span className="mini-crt-screen">
+                    {avatar ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={avatar} alt="" />
+                    ) : (
+                      <span className="mini-crt-initial">{(profile.nick || "?").slice(0, 1)}</span>
+                    )}
+                  </span>
+                  <span className="mini-crt-led" />
                 </span>
               </button>
             </span>
           </div>
-          <div className="mt-2 lg:mt-1 flex items-end gap-x-6 gap-y-1 flex-wrap">
+          <div className="mt-2 lg:mt-1 flex items-end gap-x-6 gap-y-1 flex-wrap sm:pr-[210px] lg:pr-[250px]">
             <h1 className="m-0">
               <Wordmark className="text-[60px] sm:text-[84px] lg:text-[clamp(50px,8.6vh,96px)]" />
             </h1>

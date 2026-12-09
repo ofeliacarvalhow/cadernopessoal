@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MIRAVISION · Google</title>
+<style>html,body{margin:0;height:100%;background:#04050a;color:#b4cfff;font:14px ui-monospace,monospace;display:grid;place-items:center;text-align:center}</style>
+</head>
+<body>
+<p id="m">voltando para o MIRAVISION…</p>
+<script>
+  // Retorno do "Reconectar Google": entrega o código à janela do site e fecha.
+  // Se não houver janela de origem (pop-up bloqueado, foi tudo na mesma aba), guarda e volta ao site.
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var msg = { type: "miravision-google", code: q.get("code"), state: q.get("state"), error: q.get("error") };
+    try {
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage(msg, location.origin);
+        window.close();
+        setTimeout(function () { document.getElementById("m").textContent = "Pronto. Pode fechar esta janela."; }, 600);
+        return;
+      }
+    } catch (e) {}
+    try { localStorage.setItem("miravision:google-return", JSON.stringify(msg)); } catch (e) {}
+    location.replace("/");
+  })();
+</script>
+</body>
+</html>

@@ -12,6 +12,7 @@ import { addDaysStr, fmt, todayStr, ymd } from "@/lib/dates";
 import { groupById, useStore } from "@/lib/store";
 import { isDone, statusOf } from "@/lib/tasks";
 import { GroupDot, Field, SectionTitle, Sheet } from "../ui";
+import { YearGrid as YearMonths } from "../YearGrid";
 
 const VIEWS = [
   { id: "dayGridMonth", label: "mês" },
@@ -176,7 +177,7 @@ export function Calendario() {
         }
       />
       {view === "year" && (
-        <div className="mt-3 flex-1 min-h-0">
+        <div className="mt-3 flex-1 min-h-0 overflow-auto lg:overflow-hidden">
           <YearGrid year={year} />
         </div>
       )}
@@ -318,13 +319,12 @@ function CreateEvent({ init, onClose }: { init: { date: string; endDate: string 
 }
 
 
-/** o ano inteiro numa tela: 12 meses, cada dia mostra quantos itens tem; clicar abre o dia */
+/** o ano inteiro numa tela: cada dia mostra pontinhos das cores (ou a contagem); clicar abre o dia */
 function YearGrid({ year }: { year: number }) {
   const tasks = useStore((s) => s.tasks);
   const groups = useStore((s) => s.groups);
   const photos = useStore((s) => s.photos);
   const { openDossier } = useStore.getState();
-  const today = todayStr();
   const photoDays = useMemo(() => new Set(photos.map((p) => p.date)), [photos]);
   const byDay = useMemo(() => {
     const m = new Map<string, string[]>();
@@ -334,57 +334,23 @@ function YearGrid({ year }: { year: number }) {
       if (!t.date.startsWith(y) && !(t.endDate ?? "").startsWith(y)) continue;
       for (const d of onDayRange(t.date, t.endDate)) {
         if (!d.startsWith(y)) continue;
-        const c = groupById(groups, t.groupId)?.color ?? "#5d6880";
+        const c = groupById(groups, t.groupId)?.color ?? "#8a94ad";
         m.set(d, [...(m.get(d) ?? []), c]);
       }
     }
     return m;
   }, [tasks, groups, year]);
-
   return (
-    <div className="h-full grid grid-cols-3 lg:grid-cols-4 grid-rows-4 lg:grid-rows-3 gap-1.5 sm:gap-3">
-      {Array.from({ length: 12 }, (_, m) => {
-        const first = new Date(year, m, 1);
-        const lead = (first.getDay() + 6) % 7;
-        const n = new Date(year, m + 1, 0).getDate();
-        return (
-          <div key={m} className="panel p-1 sm:p-2 flex flex-col min-h-0">
-            <div className="display text-[13px] sm:text-base text-ice px-0.5 capitalize leading-none mb-1">{fmt(first, "MMMM")}</div>
-            <div className="grid grid-cols-7 grid-rows-[auto_repeat(6,minmax(0,1fr))] gap-px flex-1 min-h-0">
-              {["S", "T", "Q", "Q", "S", "S", "D"].map((d, i) => (
-                <span key={i} className="mono text-[8px] sm:text-[9px] text-dim text-center">
-                  {d}
-                </span>
-              ))}
-              {Array.from({ length: lead }, (_, i) => (
-                <span key={`l${i}`} />
-              ))}
-              {Array.from({ length: n }, (_, i) => {
-                const d = ymd(new Date(year, m, i + 1));
-                const items = byDay.get(d) ?? [];
-                const isToday = d === today;
-                return (
-                  <button
-                    key={d}
-                    onClick={() => openDossier(d)}
-                    className={`relative min-h-0 flex flex-col items-center justify-start pt-[1px] text-[9px] sm:text-[11px] mono leading-none hover:bg-glow2/40 ${isToday ? "bg-rec text-white" : items.length ? "bg-white/[0.06] text-text" : "text-muted"}`}
-                    aria-label={`${d}: ${items.length} item(ns)${photoDays.has(d) ? ", tem fotos" : ""}`}
-                  >
-                    {i + 1}
-                    <span className="absolute left-[2px] right-[2px] bottom-[2px] flex gap-px justify-center">
-                      {items.slice(0, 3).map((c, k) => (
-                        <span key={k} className="h-[3px] flex-1 max-w-[6px]" style={{ background: c }} />
-                      ))}
-                    </span>
-                    {photoDays.has(d) && <span className="absolute top-[1px] right-[1px] w-[4px] h-[4px] bg-amber" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
-    </div>
+    <YearMonths
+      year={year}
+      onDay={(d) => openDossier(d)}
+      marks={(d) => {
+        const cols = byDay.get(d);
+        const photo = photoDays.has(d);
+        if (!cols && !photo) return undefined;
+        return { colors: (cols ?? []).slice(0, 3), count: cols?.length ?? 0, photo };
+      }}
+    />
   );
 }
 

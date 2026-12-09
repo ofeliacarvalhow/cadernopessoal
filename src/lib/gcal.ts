@@ -10,7 +10,7 @@
 import { errMsg } from "@/lib/errors";
 import { suggestGroup } from "./classifier";
 import { addDaysStr, addMinutes, fromYmd, pad, ymd } from "./dates";
-import { gfetch, GoogleAuthError } from "./google";
+import { gfetch, GoogleAuthError, useGoogleLink } from "./google";
 import { blankTask, useStore } from "./store";
 import { isGoogleReadOnly } from "./tasks";
 import type { Profile, Task } from "./types";
@@ -74,7 +74,7 @@ export async function listCalendars(): Promise<GCalendar[]> {
     if (pageToken) q.set("pageToken", pageToken);
     const r = await gfetch(`${BASE}/users/me/calendarList?${q}`);
     if (r.status === 403 || r.status === 401) {
-      throw new GoogleAuthError("Falta a permissão para ver a lista de agendas. Saia e entre de novo para autorizar.", true);
+      throw new GoogleAuthError("Falta a permissão para ver a lista de agendas. Clique em Reconectar Google e autorize.", true);
     }
     if (!r.ok) throw new Error(`Google Agenda respondeu ${r.status}`);
     const d = await r.json();
@@ -330,6 +330,7 @@ export async function syncGoogleCalendar(opts: { full?: boolean } = {}): Promise
   } catch (e) {
     const msg = errMsg(e);
     useStore.getState().setGcalStatus({ state: "erro", msg });
+    if (e instanceof GoogleAuthError && e.needsReconnect) useGoogleLink.setState({ state: "reconnect", msg, code: null });
     throw e;
   } finally {
     running = false;

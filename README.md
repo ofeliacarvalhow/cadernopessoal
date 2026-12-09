@@ -96,6 +96,22 @@ Se o login disser "Canal privado", o e-mail usado não é o que você liberou no
 
 ---
 
+## Ficar conectada por meses
+
+- **Um endereço só.** A sessão fica guardada no navegador por endereço. Defina `NEXT_PUBLIC_SITE_URL=https://miravision-pi.vercel.app` na Vercel: quem abrir um endereço de deploy (`*.vercel.app` com hash) ou `www.` é levado ao endereço oficial, onde a sessão está.
+- **Supabase → Authentication → URL Configuration:** Site URL = o endereço oficial; Redirect URLs = o endereço oficial e `http://127.0.0.1:3000`.
+- **Supabase → Authentication → Sessions:** *Time-box user sessions* e *Inactivity timeout* desligados (0); *Detect and revoke potentially compromised refresh tokens* ligado com *reuse interval* de 10 s. JWT expiry: 3600.
+- Abas abertas ao mesmo tempo dividem a mesma sessão. Sair só desconecta este aparelho.
+- **Google separado do site.** Se o Google recusar a renovação, você continua dentro do site e aparece o botão **Reconectar Google**, que pede só o Google (sem refazer o login) e guarda o novo acesso. O motivo real (`invalid_grant`, `invalid_client`…) aparece na tela e no log da Vercel.
+- **Google Cloud → Clientes → cliente Web → URIs de redirecionamento autorizados:** acrescente `https://miravision-pi.vercel.app/google-retorno.html` e `http://127.0.0.1:3000/google-retorno.html` (sem eles o Reconectar Google não funciona).
+- **Google Cloud → Público-alvo:** status de publicação **Em produção**. Em *Teste*, o Google derruba o acesso a cada 7 dias.
+
+## Memórias
+
+Visões mês (miniaturas dentro de cada dia), semana, dia e ano. No popup de um dia, "escolher no Google Fotos" abre o seletor numa janela nova e mostra o andamento no próprio popup (abrindo, esperando a escolha, copiando 3 de 10…), com cancelar e tentar de novo. As fotos entram nesse dia, ou na data de cada foto se você marcar a opção. A API do seletor do Google Fotos não permite abrir já numa data: você navega até o dia lá dentro.
+
+O relógio do cabeçalho usa a fonte DSEG7 Classic (SIL Open Font License, `src/fonts/DSEG-LICENSE.txt`), servida pelo próprio site.
+
 ## Rodar no computador
 
 ```bash

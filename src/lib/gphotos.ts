@@ -44,7 +44,7 @@ async function call<T>(action: string, extra: Record<string, unknown> = {}): Pro
     const m = String(body.error ?? "");
     if (r.status === 401 || r.status === 403 || /insufficient|scope/i.test(m))
       throw new Error(
-        `O Google não deixou escolher fotos com esta conta (${m || r.status}). Saia e entre de novo autorizando o Google Fotos, ou use “trocar conta”.`,
+        `O Google não deixou escolher fotos com esta conta (${m || r.status}). Clique em Reconectar Google e autorize o Google Fotos, ou use “trocar conta”.`,
       );
     throw new Error(m || `Falha (${r.status})`);
   }
