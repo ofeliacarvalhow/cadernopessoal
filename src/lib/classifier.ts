@@ -67,6 +67,11 @@ export interface Suggestion {
 export function suggestGroup(title: string, groups: GroupLike[], learn: LearnState): Suggestion | null {
   const toks = tokens(title);
   if (!toks.length || !groups.length) return null;
+  // aniversário tem grupo próprio
+  if (toks.some((t) => t === "aniversario" || t === "niver")) {
+    const bg = groups.find((g) => fold(g.name).trim() === "aniversario");
+    if (bg) return { groupId: bg.id, score: 99, because: "aniversário" };
+  }
   const counts = learn.counts ?? {};
   // quantos grupos "conhecem" cada palavra (para dar mais peso a palavras específicas)
   const seeds = new Map(groups.map((g) => [g.id, seedFor(g.name)]));

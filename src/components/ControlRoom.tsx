@@ -4,9 +4,11 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { DEMO } from "@/lib/config";
 import { addDaysStr, fmt, fromYmd, longDay, todayStr, weekRange, ymd } from "@/lib/dates";
 import { groupById, useStore } from "@/lib/store";
-import { byWhen, doneOnDay, doneTime, isDone, isOnAgenda, onDay, pending, statusOf, whenLabel } from "@/lib/tasks";
+import { startNotepad, useNotepad } from "@/lib/notepad";
+import { byWhen, doneTime, isDone, isOnAgenda, onDay, pending, statusOf, whenLabel } from "@/lib/tasks";
 import type { AreaId } from "@/lib/types";
-import { AREAS, Rec, SLOGAN, Timecode, Wordmark } from "./ui";
+import { PadStatus } from "./areas/Notas";
+import { AREAS, GroupDot, Rec, SLOGAN, Timecode, Wordmark } from "./ui";
 
 type Register = (id: AreaId, el: HTMLElement | null) => void;
 
@@ -19,6 +21,7 @@ export function ControlRoom({ onOpen, registerMonitor }: { onOpen: (id: AreaId, 
     const id = setInterval(() => setToday(todayStr()), 60_000);
     return () => clearInterval(id);
   }, []);
+  useEffect(() => startNotepad(), []);
 
   const mon = (id: AreaId, cls: string, children: ReactNode, opts: { red?: boolean; bg?: string | null } = {}) => {
     const meta = AREAS.find((a) => a.id === id)!;
@@ -35,7 +38,7 @@ export function ControlRoom({ onOpen, registerMonitor }: { onOpen: (id: AreaId, 
             <img src={opts.bg} alt="" className="absolute inset-0 w-full h-full object-cover opacity-80" />
           )}
           <div className="screen-rolling" />
-          <div className="relative z-[4] h-full p-3 sm:p-4 flex flex-col">{children}</div>
+          <div className="screen-body">{children}</div>
         </div>
         <div className="monitor-foot">
           <span className="mono text-[11px] tracking-[0.14em] uppercase text-muted truncate">
@@ -50,16 +53,17 @@ export function ControlRoom({ onOpen, registerMonitor }: { onOpen: (id: AreaId, 
     );
   };
 
+  const latest = useLatestPhoto();
   return (
     <main className="min-h-dvh pb-24 lg:pb-[68px] lg:h-dvh lg:min-h-0 lg:overflow-hidden flex flex-col">
       <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-6 lg:flex-1 lg:min-h-0 flex flex-col">
         {/* ───── cabeçalho: tudo alinhado na linha de cima ───── */}
         <header className="pt-3 sm:pt-4 pb-3 border-b border-line shrink-0">
           <div className="flex items-center justify-between gap-3 label">
-            <span className="flex items-center gap-3 min-w-0">
+            <span className="flex items-center gap-3 min-w-0 overflow-hidden">
               <Rec />
               <span className="hidden sm:inline truncate">CH 00 · sala de controle</span>
-              {DEMO && <span className="tag text-amber">modo demonstração</span>}
+              {DEMO && <span className="tag text-amber min-w-0 overflow-hidden"><span className="truncate">modo demonstração</span></span>}
             </span>
             <span className="flex items-center gap-4 shrink-0">
               <Timecode className="text-ice text-[13px] hidden sm:inline" />
@@ -72,16 +76,15 @@ export function ControlRoom({ onOpen, registerMonitor }: { onOpen: (id: AreaId, 
                     <span className="display text-base text-ice">{(profile.nick || "?").slice(0, 1)}</span>
                   )}
                 </span>
-                <span className="leading-tight">
-                  <span className="block text-[9.5px]">no ar</span>
-                  <span className="block display text-[15px] tracking-[0.04em] text-text group-hover:text-ice normal-case">{profile.nick || "sem nome"}</span>
+                <span className="normal-case tracking-[0.06em] text-[12px] sm:text-[13px] text-ice/80 whitespace-nowrap">
+                  Você está no ar, <span className="display text-[15px] sm:text-[17px] tracking-[0.03em] text-text group-hover:text-ice">{profile.nick || "sem nome"}</span>
                 </span>
               </button>
             </span>
           </div>
           <div className="mt-2 lg:mt-1 flex items-end gap-x-6 gap-y-1 flex-wrap">
             <h1 className="m-0">
-              <Wordmark className="text-[64px] sm:text-[88px] lg:text-[clamp(56px,10.5vh,104px)]" />
+              <Wordmark className="text-[60px] sm:text-[84px] lg:text-[clamp(50px,8.6vh,96px)]" />
             </h1>
             <div className="pb-2 min-w-0">
               <p className="text-ice/85 text-[13.5px] sm:text-[15px]">{SLOGAN}</p>
@@ -99,10 +102,10 @@ export function ControlRoom({ onOpen, registerMonitor }: { onOpen: (id: AreaId, 
           {mon("calendario", "col-span-2", <CalPreview today={today} />)}
           {mon("agenda", "", <AgendaPreview />)}
           {mon("arquivo", "", <ArquivoPreview />)}
-          {mon("memorias", "", <MemoriasPreview />, { bg: useLatestPhoto() })}
+          {mon("memorias", "", <MemoriasPreview has={Boolean(latest)} />, { bg: latest })}
           {mon("spotify", "", <SpotifyPreview />, { red: true })}
-          {mon("perfil", "", <PerfilPreview />)}
-          <TestPattern today={today} />
+          {mon("notas", "", <NotasPreview />)}
+          <TestPattern />
         </section>
 
         <footer className="mt-10 pt-5 border-t border-line flex items-center justify-between gap-4 flex-wrap lg:hidden">
@@ -123,7 +126,7 @@ function useLatestPhoto() {
 
 function ScreenHead({ left, right }: { left: ReactNode; right?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-2 mono text-[10.5px] tracking-[0.14em] uppercase text-ice/80">
+    <div className="shrink-0 flex items-center justify-between gap-2 mono text-[clamp(9px,6.5cqh,11px)] tracking-[0.14em] uppercase text-ice/80 leading-none">
       <span className="truncate">{left}</span>
       {right && <span className="shrink-0">{right}</span>}
     </div>
@@ -139,23 +142,25 @@ function PautaPreview({ today }: { today: string }) {
   const todayCount = list.filter((t) => t.date === today && statusOf(t) !== "nao_fiz").length;
   return (
     <>
-      <ScreenHead left={<>em pauta · {pend} pendência{pend === 1 ? "" : "s"}</>} right={late ? <span className="text-[#ff8f88]">{late} não fiz</span> : <Rec label="ao vivo" />} />
-      <div className="display text-[26px] sm:text-4xl lg:text-[clamp(22px,4vh,36px)] mt-1.5 text-white">
+      <ScreenHead left={<>roteiro · {pend} pendência{pend === 1 ? "" : "s"}</>} right={late ? <span className="text-[#ff8f88]">{late} não fiz</span> : <Rec label="ao vivo" />} />
+      <div className="shrink-0 display text-[clamp(18px,10cqh,38px)] leading-[1.05] mt-[2.5cqh] text-white">
         {todayCount ? `${todayCount} para hoje` : "Hoje está livre"}
       </div>
-      <ul className="mt-3 flex-1 min-h-0 overflow-hidden space-y-1.5 sm:space-y-2">
-        {list.slice(0, 7).map((t) => {
+      <ul className="mt-[3cqh] flex-1 min-h-0 overflow-hidden flex flex-col gap-[1.6cqh]">
+        {list.slice(0, 9).map((t) => {
           const g = groupById(groups, t.groupId);
           const isLate = statusOf(t) === "nao_fiz";
           return (
-            <li key={t.id} className="flex items-center gap-2.5 text-[13.5px] sm:text-[15px]">
-              <span className="w-2 h-2 shrink-0" style={{ background: g?.color ?? "#5d6880" }} />
+            <li key={t.id} className="flex items-center gap-2.5 text-[clamp(12px,4.6cqh,16px)] leading-tight shrink-0">
+              <span className="w-3 grid place-items-center shrink-0">
+                <GroupDot group={g ?? { name: "", color: "#5d6880" }} size={8} />
+              </span>
               <span className="truncate text-[#eef3ff]">{t.title}</span>
-              <span className={`ml-auto shrink-0 mono text-[11px] ${isLate ? "text-[#ff8f88]" : "text-ice/70"}`}>{whenLabel(t, today)}</span>
+              <span className={`ml-auto shrink-0 mono text-[clamp(10px,3.6cqh,12px)] ${isLate ? "text-[#ff8f88]" : "text-ice/70"}`}>{whenLabel(t, today)}</span>
             </li>
           );
         })}
-        {!list.length && <li className="text-ice/70">Nada na pauta. Anote a próxima.</li>}
+        {!list.length && <li className="text-ice/70">Nada no roteiro. Anote a próxima.</li>}
       </ul>
     </>
   );
@@ -168,18 +173,25 @@ function CalPreview({ today }: { today: string }) {
   const days = Array.from({ length: 7 }, (_, i) => addDaysStr(ymd(start), i));
   return (
     <>
-      <ScreenHead left={<>grade da semana</>} right={fmt(today, "MMM yyyy")} />
-      <div className="mt-2 grid grid-cols-7 gap-1 flex-1 min-h-0">
+      <ScreenHead left="programação" right={fmt(today, "MMM yyyy")} />
+      <div className="mt-[5cqh] grid grid-cols-7 gap-[clamp(2px,1.2cqw,6px)] flex-1 min-h-0">
         {days.map((d) => {
           const items = onDay(tasks, d);
           const isToday = d === today;
           return (
-            <div key={d} className={`flex flex-col min-h-0 border ${isToday ? "border-rec bg-rec/10" : "border-ice/15"} px-1 py-1`}>
-              <span className="mono text-[9.5px] uppercase text-ice/70">{fmt(d, "EEEEEE")}</span>
-              <span className={`display text-lg sm:text-2xl ${isToday ? "text-white" : "text-ice"}`}>{fmt(d, "d")}</span>
-              <div className="mt-auto flex flex-col gap-[3px]">
-                {items.slice(0, 4).map((t) => (
-                  <span key={t.id} className="h-[4px] sm:h-[5px]" style={{ background: groupById(groups, t.groupId)?.color ?? "#5d6880", opacity: isDone(t) ? 0.4 : 1 }} />
+            <div
+              key={d}
+              className={`flex flex-col min-h-0 overflow-hidden rounded-[6px] border ${isToday ? "border-rec bg-rec/10" : "border-ice/15"} px-[clamp(3px,1cqw,6px)] py-[3cqh]`}
+            >
+              <span className="mono text-[clamp(8px,6cqh,10px)] uppercase text-ice/70 leading-none">{fmt(d, "EEEEEE")}</span>
+              <span className={`display text-[clamp(13px,17cqh,30px)] leading-[1.05] mt-[2cqh] ${isToday ? "text-white" : "text-ice"}`}>{fmt(d, "d")}</span>
+              <div className="flex-1 min-h-0 overflow-hidden flex flex-col justify-end gap-[2px]">
+                {items.slice(0, 5).map((t) => (
+                  <span
+                    key={t.id}
+                    className="shrink-0 h-[clamp(2px,3cqh,5px)] rounded-[1px]"
+                    style={{ background: groupById(groups, t.groupId)?.color ?? "#5d6880", opacity: isDone(t) ? 0.4 : 1 }}
+                  />
                 ))}
               </div>
             </div>
@@ -196,13 +208,15 @@ function AgendaPreview() {
   const on = Boolean(profile.gcalLastSync) && !DEMO;
   return (
     <>
-      <ScreenHead left="link google" right={on ? <Rec label="link" /> : "off"} />
-      <div className="flex-1 grid place-items-center text-center">
-        <div>
-          <div className={`display text-2xl sm:text-3xl ${on ? "text-white" : "text-ice/60"}`}>{on ? "Em sincronia" : "Please stand by"}</div>
-          <div className="mono text-[10.5px] text-ice/70 mt-1">
-            {status.state === "syncing" ? "sincronizando…" : on ? `última ${fmt(profile.gcalLastSync!, "dd/MM HH:mm")}` : DEMO ? "indisponível na demo" : "toque para ligar"}
-          </div>
+      <ScreenHead left="google cloud" right={on ? <Rec label="link" /> : "off"} />
+      <div className="flex-1 min-h-0 flex flex-col items-center justify-center text-center">
+        {on ? (
+          <Wordmark text="EM SINTONIA" className="wordmark-center text-[clamp(26px,min(32cqh,15cqw),76px)]" />
+        ) : (
+          <div className="display text-[clamp(18px,17cqh,34px)] text-ice/60 leading-none">Please stand by</div>
+        )}
+        <div className="mono text-[clamp(9px,6cqh,11px)] text-ice/70 mt-[5cqh]">
+          {status.state === "syncing" ? "sincronizando…" : on ? `última ${fmt(profile.gcalLastSync!, "dd/MM HH:mm")}` : DEMO ? "indisponível na demo" : "toque para ligar"}
         </div>
       </div>
     </>
@@ -211,47 +225,57 @@ function AgendaPreview() {
 
 function ArquivoPreview() {
   const tasks = useStore((s) => s.tasks);
-  const groups = useStore((s) => s.groups);
   const week = weekRange(new Date());
   const done = tasks.filter((t) => {
     if (t.deletedAt || !isDone(t)) return false;
     const at = doneTime(t);
     return at !== null && new Date(at) >= week.start && new Date(at) <= week.end;
   });
-  const per = groups
-    .map((g) => ({ g, n: done.filter((t) => t.groupId === g.id).length }))
-    .filter((x) => x.n)
-    .sort((a, b) => b.n - a.n)
-    .slice(0, 4);
-  const max = Math.max(1, ...per.map((x) => x.n));
   return (
     <>
       <ScreenHead left="já foi ao ar" right="semana" />
-      <div className="display text-4xl sm:text-5xl text-white mt-1">{done.length}</div>
-      <div className="mono text-[10.5px] text-ice/70">concluídas na semana</div>
-      <div className="mt-auto space-y-1">
-        {per.map(({ g, n }) => (
-          <div key={g.id} className="flex items-center gap-1.5">
-            <span className="h-[5px]" style={{ width: `${(n / max) * 100}%`, background: g.color }} />
-            <span className="mono text-[9.5px] text-ice/80 shrink-0">{n}</span>
-          </div>
-        ))}
+      <div className="flex-1 min-h-0 flex flex-col items-center justify-center">
+        <Wordmark text={String(done.length)} className="wordmark-center text-[clamp(40px,60cqh,130px)]" />
+        <div className="mono text-[clamp(9px,6cqh,11px)] text-ice/70 mt-[3cqh]">concluídas na semana</div>
       </div>
     </>
   );
 }
 
-function MemoriasPreview() {
+/** visor de câmera por cima da última foto */
+function MemoriasPreview({ has }: { has: boolean }) {
   const photos = useStore((s) => s.photos);
   const today = todayStr();
   const n = photos.filter((p) => p.date === today).length;
   return (
-    <>
-      <ScreenHead left="memórias" right={`${photos.length} fotos`} />
-      <div className="mt-auto">
-        <div className="display text-xl sm:text-2xl text-white drop-shadow-[0_2px_6px_#000]">{n ? `${n} de hoje` : photos.length ? "Último registro" : "Sem imagem"}</div>
+    <div className="vf" aria-hidden>
+      <span className="vf-corner vf-tl" />
+      <span className="vf-corner vf-tr" />
+      <span className="vf-corner vf-bl" />
+      <span className="vf-corner vf-br" />
+      <div className="vf-row">
+        <span className="flex items-center gap-1.5">
+          <span className="rec-dot" />
+          <span className="text-[#ff6a60]">REC</span>
+        </span>
+        <span className="flex items-center gap-2">
+          <span className="hidden sm:inline">4K 24P</span>
+          <span className="vf-batt">
+            <i />
+            <i />
+            <i />
+          </span>
+        </span>
       </div>
-    </>
+      <span className="vf-focus">
+        <span />
+      </span>
+      {!has && <span className="vf-empty">sem imagem</span>}
+      <div className="vf-row vf-bottom">
+        <Timecode className="text-white" />
+        <span>{n ? `${n} hoje` : `${photos.length} foto${photos.length === 1 ? "" : "s"}`}</span>
+      </div>
+    </div>
   );
 }
 
@@ -261,51 +285,48 @@ function SpotifyPreview() {
   const p = playlists.find((x) => x.id === active);
   return (
     <>
-      <ScreenHead left="trilha" right={<span className={`onair text-[11px] ${p ? "" : "off"}`}>on air</span>} />
-      <div className="flex-1 flex items-end gap-[3px] pb-2 pt-3" aria-hidden>
-        {Array.from({ length: 22 }, (_, i) => (
-          <span
-            key={i}
-            className="flex-1 bg-[#ff6a60]"
-            style={{ height: `${20 + ((i * 37) % 70)}%`, transformOrigin: "bottom", animation: p ? `eq ${0.6 + (i % 5) * 0.17}s ease-in-out ${i * 0.05}s infinite alternate` : "none", opacity: p ? 0.85 : 0.3 }}
-          />
-        ))}
+      <ScreenHead left="trilha" right={<span className={`onair text-[clamp(9px,6.5cqh,11px)] ${p ? "" : "off"}`}>on air</span>} />
+      <div className="relative flex-1 min-h-[16px] my-[4cqh]" aria-hidden>
+        <div className="absolute inset-0 flex items-end gap-[3px]">
+          {Array.from({ length: 22 }, (_, i) => (
+            <span
+              key={i}
+              className="flex-1 bg-[#ff6a60] rounded-t-[1px]"
+              style={{
+                height: `${22 + ((i * 37) % 70)}%`,
+                transformOrigin: "bottom",
+                animation: p ? `eq ${0.6 + (i % 5) * 0.17}s ease-in-out ${i * 0.05}s infinite alternate` : "none",
+                opacity: p ? 0.9 : 0.35,
+              }}
+            />
+          ))}
+        </div>
       </div>
-      <div className="mono text-[11px] text-[#ffe1de] truncate">{p ? p.name || "playlist" : "nenhuma playlist"}</div>
+      <div className="shrink-0 mono text-[clamp(10px,6.5cqh,12px)] text-[#ffe1de] truncate leading-none">{p ? p.name || "playlist" : "nenhuma playlist"}</div>
       <style>{`@keyframes eq{from{transform:scaleY(.25)}to{transform:scaleY(1)}}`}</style>
     </>
   );
 }
 
-function PerfilPreview() {
-  const profile = useStore((s) => s.profile);
-  const urls = useStore((s) => s.urls);
-  const avatar = profile.avatarPath ? urls[profile.avatarPath] : null;
+function NotasPreview() {
+  const body = useNotepad((s) => s.body);
+  const text = body.trim();
   return (
     <>
-      <ScreenHead left="apresentadora" />
-      <div className="flex-1 flex items-center gap-3 min-h-0">
-        <div className="w-14 h-14 sm:w-20 sm:h-20 shrink-0 border border-ice/40 overflow-hidden grid place-items-center bg-black/40">
-          {avatar ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={avatar} alt="" className="w-full h-full object-cover grayscale-[0.3] contrast-125" />
-          ) : (
-            <span className="display text-3xl text-ice">{(profile.nick || "?").slice(0, 1)}</span>
-          )}
-        </div>
-        <div className="min-w-0">
-          <div className="display text-xl sm:text-2xl text-white truncate">{profile.nick || "Sem nome"}</div>
-          <div className="text-[12px] text-ice/80 line-clamp-2">{profile.bio || "sem bio"}</div>
-        </div>
+      <ScreenHead left="bloco de notas" right={<PadStatus compact />} />
+      <div className="relative flex-1 min-h-0 mt-[5cqh] overflow-hidden notepad-peek">
+        {text ? (
+          <p className="whitespace-pre-wrap break-words text-[clamp(11px,5.4cqh,14px)] leading-[1.45] text-[#eef3ff]">{text.slice(0, 600)}</p>
+        ) : (
+          <p className="display text-[clamp(16px,13cqh,26px)] text-ice/70 leading-tight">Toque para escrever</p>
+        )}
       </div>
     </>
   );
 }
 
-/** monitor decorativo: barras de cor, canal e hora */
-function TestPattern({ today }: { today: string }) {
-  const tasks = useStore((s) => s.tasks);
-  const doneToday = doneOnDay(tasks, today).length;
+/** monitor decorativo: barras de cor e "sem sinal" */
+function TestPattern() {
   return (
     <div className="monitor !cursor-default" aria-hidden>
       <div className="screen !bg-black">
@@ -319,10 +340,9 @@ function TestPattern({ today }: { today: string }) {
             <span key={i} style={{ background: c, opacity: 0.7 }} />
           ))}
         </div>
-        <div className="relative z-[4] h-full grid place-items-center">
-          <div className="bg-black/80 px-3 py-1.5 text-center border border-white/30">
-            <div className="display text-lg text-white">CH 00</div>
-            <div className="mono text-[10px] text-ice">{doneToday} feitas hoje</div>
+        <div className="screen-body items-center justify-center">
+          <div className="bg-black/80 px-[clamp(8px,4cqw,16px)] py-[clamp(4px,4cqh,8px)] border border-white/30">
+            <div className="display text-[clamp(15px,14cqh,26px)] text-white leading-none tracking-[0.06em]">SEM SINAL</div>
           </div>
         </div>
       </div>

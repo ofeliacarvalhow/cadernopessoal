@@ -4,14 +4,16 @@ Seu dia a dia filmado e gravado na frente de uma audiência ao vivo.
 
 Agenda pessoal com cara de sala de controle: uma parede de monitores com prévias ao vivo. Cada monitor cresce até virar a área. No computador, a sala de controle, o calendário e as memórias cabem numa tela, sem rolar.
 
-- **Pauta**: anote em português ("gravar entrevista sexta das 14 às 16h"). O site entende data, hora, faixa de horário e repetição, e sugere o grupo. A sugestão aprende com cada correção, sem API de IA. Mostra tarefas e compromissos juntos, com filtro. O que já passou conta como feito, a não ser que você marque **não fiz** (isso fica só no site, nada muda no Google). Compromisso futuro não é pendência. Em cada item, um clique troca tarefa ⇄ compromisso e a cor. A caixa à esquerda só seleciona; ✓ feito e ✕ não fiz ficam à direita. Dá para selecionar vários e apagar de uma vez. Cada tarefa guarda descrição, data e hora de conclusão e "como foi".
+- **Roteiro**: anote em português ("gravar entrevista sexta das 14 às 16h"). O site entende data, hora, faixa de horário e repetição, e sugere o grupo. A sugestão aprende com cada correção, sem API de IA. Mostra tarefas e compromissos juntos, com filtro. O que já passou conta como feito, a não ser que você marque **não fiz** (isso fica só no site, nada muda no Google). Compromisso futuro não é pendência. Em cada item, um clique troca tarefa ⇄ compromisso e a cor. A caixa à esquerda só seleciona; ✓ feito e ✕ não fiz ficam à direita. Dá para selecionar vários e apagar de uma vez. Cada tarefa guarda descrição, data e hora de conclusão e "como foi".
 - **Calendário**: mês, semana, dia e ano. Para criar, arraste na grade. Para mover ou esticar, arraste o compromisso. Cada visão, inclusive o ano, cabe numa tela. Ao clicar em qualquer dia, inclusive passado, abre um popup com o dia: o que estava marcado, o que foi concluído e quando, as descrições, as fotos e uma anotação livre.
 - **Google Agenda**: sincroniza nos dois sentidos, incluindo tarefas com data, sem duplicar. Funciona com mais de uma agenda, inclusive a de outra conta Google compartilhada com a sua. Importa de 1 ano para trás até 12 meses para a frente; datas de outro ano aparecem com o ano.
 - **Apagar**: vários itens de uma vez, também no Google Agenda. Em evento que se repete, escolha só este, este e os próximos ou a série toda. "Tudo com este nome" procura em todas as agendas marcadas, em qualquer data. Antes, o site mostra quantos são, de quais agendas, e avisa se alguma não deixa editar.
 - **Arquivo**: histórico do que foi feito, com descrições editáveis e resumo por grupo na semana e no mês.
 - **Memórias**: fotos do dia com legenda e um calendário do ano com miniaturas. As fotos vêm do Google Fotos pelo Picker (você escolhe cada uma) ou do aparelho. Se as fotos estão em outra conta Google, use **trocar conta** (veja o passo 2). Se o navegador bloquear a janela do Google Fotos, o site mostra um link para abrir à mão e, se der erro, um botão para tentar de novo. Cada foto vira uma cópia de 1600 px em WebP mais uma miniatura, sem localização e sem o original.
 - **Spotify**: cole links de playlists e toque no player incorporado, que fica na barra fixa. Também dá para conectar a conta para listar playlists e usar o player completo (exige Premium).
-- **Perfil**: foto, nick e bio. Há 4 fontes, 5 fundos (um deles preto clássico) e intensidade das scanlines.
+- **Bloco de notas**: um texto livre que salva sozinho enquanto você escreve, guarda no aparelho quando está sem internet e envia quando a conexão volta. Se o mesmo texto mudar em dois aparelhos, nada é apagado: o site mostra os dois e você escolhe (ou junta).
+- **Aniversários**: eventos com "aniversário" ou "niver" no título e os aniversários do próprio Google Agenda (dos contatos) ganham o grupo **Aniversário** (★) e vêm primeiro no dia. Os do Google são só leitura: o site nunca tenta editar nem apagar.
+- **Perfil** (pela foto e nome no canto, ou pelo 07): foto, nick e bio. Há 4 fontes, 5 fundos (um deles preto clássico) e intensidade das scanlines.
 
 Sem as variáveis de ambiente, o site abre em **modo demonstração**: os dados ficam só no navegador, com exemplos.
 
@@ -88,7 +90,7 @@ Tudo das agendas marcadas entra no site. Um evento que existe nas duas (um convi
 
 **Google Fotos de outra conta.** Em Memórias, **trocar conta** abre o seletor de contas do Google só para escolher fotos (vale 1 hora, nessa aba). Para isso, no Google Cloud, em **Clientes → seu cliente Web → Origens JavaScript autorizadas**, adicione o endereço do site, por exemplo `https://miravision-pi.vercel.app` (e `http://127.0.0.1:3000` para testar no computador).
 
-**Depois de atualizar o site, rode de novo o `supabase/schema.sql`** no SQL Editor: ele só acrescenta as colunas novas (`missed`, `gcal_recurring_id`, `gcal_horizon`) e não apaga nada.
+**Depois de atualizar o site, rode de novo o `supabase/schema.sql`** no SQL Editor: ele só acrescenta o que falta (colunas `missed`, `gcal_recurring_id`, `gcal_horizon`, `gcal_event_type` e a tabela `notepad` do bloco de notas, com RLS) e não apaga nada.
 
 Se o login disser "Canal privado", o e-mail usado não é o que você liberou no passo 1.3.
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isDone, isPendency, statusOf, sameTitleKey } from "../src/lib/tasks.ts";
+import { byWhen, isBirthday, isDone, isPendency, statusOf, sameTitleKey } from "../src/lib/tasks.ts";
 import { shortDay } from "../src/lib/dates.ts";
 import { cutRecurrence, untilBefore } from "../src/lib/recurrence.ts";
 import type { Task } from "../src/lib/types.ts";
@@ -9,7 +9,7 @@ const base: Task = {
   id: "1", kind: "event", title: "Métodos Estatísticos", description: "", groupId: null,
   date: null, startTime: null, endTime: null, endDate: null, recurrence: "none",
   done: false, doneAt: null, missed: false, howItWent: "", deletedAt: null,
-  gcalId: null, gcalEtag: null, gcalCalendarId: null, gcalIcalUid: null, gcalRecurringId: null,
+  gcalId: null, gcalEtag: null, gcalCalendarId: null, gcalIcalUid: null, gcalRecurringId: null, gcalEventType: null,
   gcalSyncedAt: null, createdAt: "2025-01-01T00:00:00Z", updatedAt: "2025-01-01T00:00:00Z",
 };
 // terça, 8/12/2026, 10h
@@ -61,4 +61,14 @@ test("este e os próximos: UNTIL logo antes da ocorrência", () => {
   assert.equal(cutRecurrence(lines, { dateTime: "2026-03-03T14:00:00-03:00" }, { dateTime: "2026-03-03T14:00:00-03:00" }), null);
   // dia inteiro usa data
   assert.equal(untilBefore({ date: "2026-03-01" }), "20260228");
+});
+
+test("aniversário: pelo título ou pelo tipo do Google, e vem primeiro no dia", () => {
+  assert.equal(isBirthday({ title: "Aniversário do Verissimo", gcalEventType: null }), true);
+  assert.equal(isBirthday({ title: "niver da Ana", gcalEventType: null }), true);
+  assert.equal(isBirthday({ title: "Verissimo", gcalEventType: "birthday" }), true);
+  assert.equal(isBirthday({ title: "Universo", gcalEventType: null }), false);
+  const aula = { ...base, id: "a", title: "Aula", date: "2026-12-09", startTime: "08:00" };
+  const niver = { ...base, id: "b", title: "Aniversário do Verissimo", date: "2026-12-09" };
+  assert.deepEqual([aula, niver].sort(byWhen).map((t) => t.id), ["b", "a"]);
 });

@@ -16,7 +16,7 @@ type View = "pauta" | "feitas" | "naofiz" | "todas" | "lixeira";
 type Kind = "tudo" | "task" | "event";
 
 const VIEWS: Array<{ id: View; label: string }> = [
-  { id: "pauta", label: "em pauta" },
+  { id: "pauta", label: "no roteiro" },
   { id: "feitas", label: "feitas" },
   { id: "naofiz", label: "não fiz" },
   { id: "todas", label: "todas" },
@@ -82,7 +82,7 @@ export function Pauta() {
 
   return (
     <div>
-      <SectionTitle kicker="CH 01 · pauta" title="Em pauta" right={<span className="label">{pend} pendência{pend === 1 ? "" : "s"}</span>} />
+      <SectionTitle kicker="CH 01 · roteiro" title="Roteiro" right={<span className="label">{pend} pendência{pend === 1 ? "" : "s"}</span>} />
       <div className="mt-5">
         <QuickAdd autoFocus />
       </div>

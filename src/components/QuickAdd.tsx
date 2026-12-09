@@ -1,5 +1,6 @@
 "use client";
 
+import { GroupDot } from "./ui";
 import { useMemo, useState } from "react";
 import { suggestGroup } from "@/lib/classifier";
 import { RECURRENCE_LABEL, shortDay } from "@/lib/dates";
@@ -97,7 +98,7 @@ export function QuickAdd({ defaultDate, compact, autoFocus }: { defaultDate?: st
                 style={{ color: g.color, background: g.id === groupId ? `${g.color}22` : undefined }}
                 onClick={() => setOverride(g.id === groupId ? null : g.id)}
               >
-                <span className="tag-dot" />
+                <GroupDot group={g} />
                 <span className="text-text">{g.name}</span>
               </button>
             ))}

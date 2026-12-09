@@ -6,6 +6,7 @@ import { DemoBackend, SupabaseBackend, type Backend, type Table } from "./backen
 import { learnChoice, forgetGroup } from "./classifier";
 import { DEMO, GROUP_COLORS } from "./config";
 import { addDaysStr, nextOccurrence, todayStr } from "./dates";
+import { isBirthday, isBirthdayGroup } from "./tasks";
 import type { DayNote, Group, Photo, Playlist, Profile, Task } from "./types";
 
 export const uid = () =>
@@ -44,6 +45,31 @@ const DEFAULT_GROUPS: Array<[string, string]> = [
   ["Social", GROUP_COLORS[9]],
 ];
 
+export const BIRTHDAY_GROUP = "Aniversário";
+export const BIRTHDAY_COLOR = "#c8a860";
+
+/** cria o grupo Aniversário se faltar e põe nele os aniversários que estavam em Pessoal/Social/sem grupo */
+async function withBirthdayGroup(groups: Group[], tasks: Task[], be: Backend): Promise<{ groups: Group[]; tasks: Task[] }> {
+  let bg = groups.find((g) => isBirthdayGroup(g));
+  if (!bg) {
+    bg = { id: uid(), name: BIRTHDAY_GROUP, color: BIRTHDAY_COLOR, position: groups.length, createdAt: nowIso() };
+    groups = [...groups, bg];
+    await be.upsert("groups", bg);
+  }
+  const loose = new Set(groups.filter((g) => /^(pessoal|social)$/i.test(g.name)).map((g) => g.id));
+  const stamp = nowIso();
+  const moved: Task[] = [];
+  const out = tasks.map((t) => {
+    if (!isBirthday(t) || t.groupId === bg!.id || (t.groupId && !loose.has(t.groupId))) return t;
+    // só muda aqui: o Google não fica sabendo de grupos, então nada é reenviado
+    const n = { ...t, groupId: bg!.id, updatedAt: stamp, gcalSyncedAt: t.gcalSyncedAt === t.updatedAt ? stamp : t.gcalSyncedAt };
+    moved.push(n);
+    return n;
+  });
+  if (moved.length) await be.upsertMany("tasks", moved);
+  return { groups, tasks: out };
+}
+
 export function blankTask(p: Partial<Task> = {}): Task {
   const t = nowIso();
   return {
@@ -67,6 +93,7 @@ export function blankTask(p: Partial<Task> = {}): Task {
     gcalCalendarId: null,
     gcalIcalUid: null,
     gcalRecurringId: null,
+    gcalEventType: null,
     gcalSyncedAt: null,
     createdAt: t,
     updatedAt: t,
@@ -220,6 +247,9 @@ export const useStore = create<State>((set, get) => ({
         }
         await backend.saveProfile(profile);
       }
+
+      // aniversários têm grupo próprio
+      ({ groups, tasks } = await withBirthdayGroup(groups, tasks, backend));
 
       // lixeira guarda por 30 dias
       const limit = Date.now() - 30 * 864e5;
@@ -531,6 +561,7 @@ function demoContent(groups: Group[]) {
     blankTask({ title: "Fichamento de Bourdieu", groupId: g("Estudo"), date: d(3) }),
     blankTask({ title: "Decupar as entrevistas da Rio Innovation Week", groupId: g("Gravação"), date: d(4), startTime: "09:00", endTime: "12:00" }),
     blankTask({ title: "Ligar pra vó", groupId: g("Pessoal") }),
+    blankTask({ kind: "event", title: "Aniversário do Verissimo", groupId: g("Pessoal"), date: d(0) }),
     blankTask({ title: "Revisar roteiro do podcast", groupId: g("Trabalho"), date: d(-1), startTime: "15:00" }),
     blankTask({ kind: "event", title: "Cobertura do evento na FGV", groupId: g("Gravação"), date: d(5), startTime: "18:00", endTime: "21:00" }),
     blankTask({ title: "Academia", groupId: g("Saúde"), date: d(1), startTime: "07:00", endTime: "08:00", recurrence: "weekdays" }),

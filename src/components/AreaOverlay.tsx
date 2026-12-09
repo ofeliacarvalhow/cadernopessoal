@@ -6,6 +6,7 @@ import { Agenda } from "./areas/Agenda";
 import { Arquivo } from "./areas/Arquivo";
 import { Calendario } from "./areas/Calendario";
 import { Memorias } from "./areas/Memorias";
+import { Notas } from "./areas/Notas";
 import { Pauta } from "./areas/Pauta";
 import { Perfil } from "./areas/Perfil";
 import { Spotify } from "./areas/Spotify";
@@ -14,7 +15,7 @@ import { AREAS, Rec, Timecode } from "./ui";
 type Stage = "small" | "full" | "closing";
 
 /** áreas que cabem numa tela só, sem rolar a página */
-const FIT: AreaId[] = ["calendario", "memorias"];
+const FIT: AreaId[] = ["calendario", "memorias", "notas"];
 
 /** clarão de tubo ligando; some sozinho */
 function Flash() {
@@ -138,6 +139,7 @@ export function AreaOverlay({
             {area === "memorias" && <Memorias />}
             {area === "spotify" && <Spotify />}
             {area === "perfil" && <Perfil />}
+            {area === "notas" && <Notas />}
             {!FIT.includes(area) && (
               <footer className="mt-14 pt-4 border-t border-line flex justify-between label">
                 <span>CH {meta.ch} · {meta.hint}</span>

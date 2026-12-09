@@ -12,7 +12,7 @@ import { calendarOf, knownCalendars, listCalendars, syncedCalendars, type GCalen
 import { gfetch } from "./google";
 import { cutRecurrence } from "./recurrence";
 import { useStore } from "./store";
-import { sameTitleKey } from "./tasks";
+import { isGoogleReadOnly, sameTitleKey } from "./tasks";
 import type { Task } from "./types";
 
 const BASE = "https://www.googleapis.com/calendar/v3";
@@ -38,6 +38,8 @@ export interface DeletePlan {
   onlyHere: number;
   /** quantos itens aparecem na lista daqui */
   total: number;
+  /** aniversários do Google: só leitura, ficam onde estão */
+  skippedReadOnly?: number;
 }
 
 async function calendarsInfo(): Promise<GCalendar[]> {
@@ -73,6 +75,19 @@ function summarize(plan: Omit<DeletePlan, "byCalendar" | "onlyHere" | "total">, 
 
 /** monta o plano: nada é apagado aqui */
 export async function planDelete(taskIds: string[], scope: DeleteScope): Promise<DeletePlan> {
+  const all = useStore.getState().tasks.filter((t) => taskIds.includes(t.id));
+  const ro = all.filter((t) => isGoogleReadOnly(t)).map((t) => t.id);
+  const plan = await planInner(
+    taskIds.filter((id) => !ro.includes(id)),
+    scope,
+  );
+  if (scope === "name") plan.local = plan.local.filter((l) => !isGoogleReadOnly(useStore.getState().tasks.find((t) => t.id === l.id) ?? { gcalEventType: null }));
+  plan.total = plan.local.length;
+  plan.skippedReadOnly = ro.length;
+  return plan;
+}
+
+async function planInner(taskIds: string[], scope: DeleteScope): Promise<DeletePlan> {
   const st = useStore.getState();
   const p = st.profile;
   const tasks = st.tasks.filter((t) => taskIds.includes(t.id));

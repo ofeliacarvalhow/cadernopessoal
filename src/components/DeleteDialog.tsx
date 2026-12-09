@@ -124,6 +124,12 @@ export function DeleteDialog({ ids, onClose, onDone }: { ids: string[]; onClose:
                 <span className="display text-xl text-white">{plan.total}</span> item{plan.total === 1 ? "" : "s"} saem desta lista
                 {plan.onlyHere ? ` (${plan.onlyHere} só existem aqui)` : ""}.
               </p>
+              {plan.skippedReadOnly ? (
+                <p className="text-amber">
+                  {plan.skippedReadOnly} aniversário{plan.skippedReadOnly === 1 ? "" : "s"} do Google fica{plan.skippedReadOnly === 1 ? "" : "m"}: eles são só leitura e vêm dos
+                  seus contatos. Para tirar, apague a data de aniversário no Google Contatos.
+                </p>
+              ) : null}
               {plan.byCalendar.map((b) => (
                 <p key={b.cal} className="flex flex-wrap gap-x-2">
                   <span className="text-ice">{b.name}</span>

@@ -549,35 +549,171 @@ input[type="time"].field {
 }
 
 /* ───────── monitores (tubos CRT) ───────── */
+/* gabinete com volume: aresta de cima acesa, laterais sombreadas, base escura e sombra no chão */
 .monitor {
+  --mon-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 0.22),
+    inset 1.5px 0 0 rgb(255 255 255 / 0.06),
+    inset -1.5px 0 0 rgb(0 0 0 / 0.45),
+    inset 0 -4px 0 rgb(0 0 0 / 0.55),
+    inset 0 -5px 0 rgb(255 255 255 / 0.04),
+    0 2px 0 #05060b,
+    0 18px 30px -14px rgb(0 0 0 / 0.95);
   position: relative;
-  background: linear-gradient(180deg, #161b2b, #0b0e18);
-  border: 1px solid #232b45;
-  padding: 10px 10px 0;
+  border-radius: 22px;
+  background:
+    linear-gradient(90deg, rgb(255 255 255 / 0.07), transparent 7%, transparent 93%, rgb(0 0 0 / 0.38)),
+    linear-gradient(180deg, #2f3755 0%, #1c2237 6%, #141a2c 50%, #0e1220 88%, #090b14 100%);
+  border: 1px solid #070910;
+  box-shadow: var(--mon-shadow);
+  padding: 11px 11px 0;
   display: flex;
   flex-direction: column;
   cursor: pointer;
-  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), border-color 0.2s, box-shadow 0.25s;
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s;
   text-align: left;
 }
 .monitor:hover,
 .monitor:focus-visible {
   transform: translateY(-2px);
-  border-color: #3b4a78;
-  box-shadow: 0 10px 40px rgb(31 79 224 / 0.25);
+  box-shadow: var(--mon-shadow), 0 10px 40px rgb(31 79 224 / 0.28);
 }
+/* tela curva afundada na moldura */
 .screen {
   position: relative;
   flex: 1;
   min-height: 0;
+  margin: 3px;
   overflow: hidden;
-  border-radius: 14px / 18px;
+  border-radius: 20px / 24px;
   background: radial-gradient(ellipse at 50% 40%, #12306f 0%, #0a1a44 45%, #050b1f 100%);
   box-shadow:
+    0 0 0 3px #04050a,
+    0 0 0 4px rgb(255 255 255 / 0.09),
+    0 -3px 8px 3px rgb(0 0 0 / 0.65),
     inset 0 0 0 2px #050710,
     inset 0 0 40px rgb(0 0 0 / 0.75),
     0 0 24px rgb(61 123 255 / 0.18);
   color: #dbe7ff;
+}
+/* o conteúdo de cada tela se mede pela própria tela (unidades cqh/cqw): nada corta */
+.screen-body {
+  position: relative;
+  z-index: 4;
+  height: 100%;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  padding: 11px 14px 10px;
+  overflow: hidden;
+}
+@media (min-width: 1024px) {
+  .screen-body {
+    padding: 12px 16px 11px;
+  }
+}
+.wordmark-center {
+  transform-origin: 50% 50%;
+}
+.bday-mark {
+  display: inline-block;
+  line-height: 1;
+  font-size: 12px;
+  text-shadow: 0 0 6px currentColor;
+}
+.notepad-peek {
+  mask-image: linear-gradient(180deg, #000 70%, transparent);
+}
+.notepad textarea {
+  font-family: var(--hn-mono);
+}
+
+/* visor de câmera (Memórias) */
+.vf {
+  position: absolute;
+  inset: 0;
+  font-family: var(--hn-mono);
+  font-size: clamp(9px, 6.4cqh, 12px);
+  letter-spacing: 0.08em;
+  color: #fff;
+  text-shadow: 0 1px 2px #000, 0 0 4px rgb(0 0 0 / 0.8);
+}
+.vf-corner {
+  position: absolute;
+  width: clamp(10px, 11cqh, 22px);
+  height: clamp(10px, 11cqh, 22px);
+  border: 0 solid rgb(255 255 255 / 0.9);
+  filter: drop-shadow(0 0 2px #000);
+}
+.vf-tl { top: 7%; left: 5%; border-top-width: 2px; border-left-width: 2px; }
+.vf-tr { top: 7%; right: 5%; border-top-width: 2px; border-right-width: 2px; }
+.vf-bl { bottom: 7%; left: 5%; border-bottom-width: 2px; border-left-width: 2px; }
+.vf-br { bottom: 7%; right: 5%; border-bottom-width: 2px; border-right-width: 2px; }
+.vf-row {
+  position: absolute;
+  left: calc(5% + clamp(14px, 14cqh, 28px));
+  right: calc(5% + clamp(14px, 14cqh, 28px));
+  top: 9%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  line-height: 1;
+}
+.vf-bottom {
+  top: auto;
+  bottom: 9%;
+}
+.vf-batt {
+  position: relative;
+  display: inline-flex;
+  gap: 1px;
+  padding: 1.5px;
+  border: 1.5px solid #fff;
+  height: clamp(8px, 7cqh, 12px);
+  width: clamp(18px, 15cqh, 26px);
+}
+.vf-batt::after {
+  content: "";
+  position: absolute;
+  right: -4px;
+  top: 25%;
+  height: 50%;
+  width: 2px;
+  background: #fff;
+}
+.vf-batt i {
+  flex: 1;
+  background: #fff;
+}
+.vf-focus {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(24px, 30cqh, 56px);
+  height: clamp(18px, 22cqh, 42px);
+  transform: translate(-50%, -50%);
+  border: 1.5px solid rgb(120 255 160 / 0.9);
+  box-shadow: 0 0 6px rgb(0 0 0 / 0.7);
+}
+.vf-focus span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  transform: translate(-50%, -50%);
+  background:
+    linear-gradient(#fff, #fff) center / 100% 1.5px no-repeat,
+    linear-gradient(#fff, #fff) center / 1.5px 100% no-repeat;
+}
+.vf-empty {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(50% + clamp(14px, 16cqh, 30px));
+  text-align: center;
+  color: rgb(255 255 255 / 0.7);
 }
 .screen::before {
   content: "";
@@ -616,7 +752,9 @@ input[type="time"].field {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 2px 9px;
+  padding: 7px 6px 8px;
+  border-top: 1px solid rgb(200 168 96 / 0.22);
+  margin-top: 6px;
 }
 .knob {
   width: 10px;
@@ -634,27 +772,32 @@ input[type="time"].field {
 
 /* ───────── a janela inteira é a TV (capa, carregando, erro) ───────── */
 .tv {
-  --bz: clamp(12px, 3.4vmin, 46px);
+  --bz: clamp(14px, 3.6vmin, 48px);
+  --tv-r: clamp(14px, 3.2vmin, 40px);
   --bz-bot: clamp(60px, 12.5vmin, 128px);
   --rim: clamp(7px, 1.7vmin, 22px);
   position: fixed;
   inset: 0;
   overflow: hidden;
-  background: #111214;
+  background: #000;
   color: var(--color-text);
 }
 .tv-cabinet {
   position: absolute;
   inset: 0;
+  border-radius: var(--tv-r);
   background:
     radial-gradient(130% 100% at 50% 42%, transparent 62%, rgb(0 0 0 / 0.6) 100%),
     linear-gradient(90deg, rgb(255 255 255 / 0.07), transparent 7%, transparent 93%, rgb(0 0 0 / 0.4)),
     linear-gradient(180deg, #4d4e53 0%, #36373b 5%, #2b2c30 45%, #232427 85%, #17181a 100%);
   box-shadow:
-    inset 0 2px 0 rgb(255 255 255 / 0.2),
-    inset 2px 0 0 rgb(255 255 255 / 0.08),
-    inset -2px 0 0 rgb(0 0 0 / 0.4),
-    inset 0 -3px 0 rgb(0 0 0 / 0.6);
+    inset 0 2px 0 rgb(255 255 255 / 0.26),
+    inset 0 6px 14px -6px rgb(255 255 255 / 0.12),
+    inset 3px 0 0 rgb(255 255 255 / 0.08),
+    inset 0 0 0 1px rgb(255 255 255 / 0.04),
+    inset -3px 0 0 rgb(0 0 0 / 0.45),
+    inset 0 -5px 0 rgb(0 0 0 / 0.6),
+    inset 0 -18px 30px -12px rgb(0 0 0 / 0.55);
 }
 /* moldura inclinada que afunda até a tela */
 .tv-recess {
@@ -663,7 +806,7 @@ input[type="time"].field {
   left: calc(var(--bz) - var(--rim));
   right: calc(var(--bz) - var(--rim));
   bottom: calc(var(--bz-bot) - var(--rim));
-  border-radius: 3.4% / 5.2%;
+  border-radius: 6% / 9.5%;
   background:
     linear-gradient(180deg, #0a0a0b 0%, #1a1b1e 40%, #2e2f33 100%);
   box-shadow:
@@ -678,7 +821,7 @@ input[type="time"].field {
   left: var(--bz);
   right: var(--bz);
   bottom: var(--bz-bot);
-  border-radius: 2.8% / 4.4%;
+  border-radius: 5.2% / 8.4%;
   overflow: hidden;
   background: radial-gradient(ellipse at 50% 42%, #133274 0%, #0a1a44 46%, #040a1c 100%);
   box-shadow: 0 0 0 2px #040405, 0 0 50px rgb(61 123 255 / 0.12);

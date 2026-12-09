@@ -37,6 +37,8 @@ export interface Task {
   gcalIcalUid: string | null;
   /** id da série no Google, quando o evento é uma ocorrência de algo que se repete */
   gcalRecurringId: string | null;
+  /** tipo do evento no Google: null = comum; "birthday" = aniversário do Google (só leitura) */
+  gcalEventType: string | null;
   /** igual a updatedAt quando a versão local já foi enviada ao Google */
   gcalSyncedAt: string | null;
   createdAt: string;
@@ -99,4 +101,4 @@ export interface Profile {
   gcalHorizon: string | null;
 }
 
-export type AreaId = "pauta" | "calendario" | "agenda" | "arquivo" | "memorias" | "spotify" | "perfil";
+export type AreaId = "pauta" | "calendario" | "agenda" | "arquivo" | "memorias" | "spotify" | "perfil" | "notas";

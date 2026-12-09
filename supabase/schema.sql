@@ -139,12 +139,21 @@ alter table public.profiles add column if not exists gcal_sync_tokens jsonb not 
 alter table public.tasks add column if not exists missed boolean not null default false;
 alter table public.tasks add column if not exists gcal_recurring_id text;
 alter table public.profiles add column if not exists gcal_horizon text;
+alter table public.tasks add column if not exists gcal_event_type text;
+
+-- bloco de notas: um texto por pessoa; "version" evita que um aparelho apague o texto do outro
+create table if not exists public.notepad (
+  user_id uuid primary key default auth.uid() references auth.users on delete cascade,
+  body text not null default '',
+  version integer not null default 0,
+  updated_at timestamptz not null default now()
+);
 
 -- ───────────────────────── Row Level Security ─────────────────────────
 do $$
 declare t text;
 begin
-  foreach t in array array['groups','tasks','day_notes','photos','playlists','profiles','google_tokens'] loop
+  foreach t in array array['groups','tasks','day_notes','photos','playlists','profiles','google_tokens','notepad'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists "so a dona" on public.%I', t);
     execute format(
@@ -179,5 +188,5 @@ create policy "memorias da dona" on storage.objects for all to authenticated
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on
   public.groups, public.tasks, public.day_notes, public.photos,
-  public.playlists, public.profiles, public.google_tokens
+  public.playlists, public.profiles, public.google_tokens, public.notepad
 to authenticated;

@@ -12,6 +12,7 @@ import { suggestGroup } from "./classifier";
 import { addDaysStr, addMinutes, fromYmd, pad, ymd } from "./dates";
 import { gfetch, GoogleAuthError } from "./google";
 import { blankTask, useStore } from "./store";
+import { isGoogleReadOnly } from "./tasks";
 import type { Profile, Task } from "./types";
 
 const BASE = "https://www.googleapis.com/calendar/v3";
@@ -262,6 +263,8 @@ export async function syncGoogleCalendar(opts: { full?: boolean } = {}): Promise
     for (const t of [...useStore.getState().tasks]) {
       const p = useStore.getState().profile;
       const cal = t.gcalId ? calendarOf(t, p) : real(t.gcalCalendarId ?? defaultCalendar(p), p);
+      // aniversário do Google: só leitura, nada daqui vai para lá
+      if (isGoogleReadOnly(t)) continue;
       const needsDelete = t.gcalId && (t.deletedAt || !t.date);
       if (needsDelete) {
         const r = await gfetch(evUrl(cal, t.gcalId!), { method: "DELETE" });
@@ -356,7 +359,9 @@ function applyRemoteBatch(list: Array<{ ev: GEvent; cal: string }>, horizon: str
   };
 
   for (const { ev, cal } of list) {
-    if (ev.eventType && ev.eventType !== "default") continue; // aniversários, fora do escritório etc.
+    // aniversários do Google entram (só leitura); fora do escritório, foco etc. ficam de fora
+    if (ev.eventType && ev.eventType !== "default" && ev.eventType !== "birthday") continue;
+    const evType = ev.eventType && ev.eventType !== "default" ? ev.eventType : null;
     const hnId = ev.extendedProperties?.private?.hnId;
     const gid = byG.get(key(ev.id, cal));
     const local = (hnId && cur.get(hnId)) || (gid ? cur.get(gid) : undefined);
@@ -384,6 +389,7 @@ function applyRemoteBatch(list: Array<{ ev: GEvent; cal: string }>, horizon: str
         gcalCalendarId: cal,
         gcalIcalUid: ev.iCalUID ?? local.gcalIcalUid,
         gcalRecurringId: ev.recurringEventId ?? local.gcalRecurringId ?? null,
+        gcalEventType: evType,
         updatedAt: stamp,
         gcalSyncedAt: stamp,
       });
@@ -413,6 +419,7 @@ function applyRemoteBatch(list: Array<{ ev: GEvent; cal: string }>, horizon: str
         gcalCalendarId: cal,
         gcalIcalUid: ev.iCalUID ?? null,
         gcalRecurringId: ev.recurringEventId ?? null,
+        gcalEventType: evType,
         updatedAt: stamp,
         gcalSyncedAt: stamp,
       }),

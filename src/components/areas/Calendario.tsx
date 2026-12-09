@@ -11,7 +11,7 @@ import type { EventResizeDoneArg } from "@fullcalendar/interaction";
 import { addDaysStr, fmt, todayStr, ymd } from "@/lib/dates";
 import { groupById, useStore } from "@/lib/store";
 import { isDone, statusOf } from "@/lib/tasks";
-import { Field, SectionTitle, Sheet } from "../ui";
+import { GroupDot, Field, SectionTitle, Sheet } from "../ui";
 
 const VIEWS = [
   { id: "dayGridMonth", label: "mês" },
@@ -304,7 +304,7 @@ function CreateEvent({ init, onClose }: { init: { date: string; endDate: string 
               style={{ color: g.color, background: f.groupId === g.id ? `${g.color}22` : undefined }}
               onClick={() => setF({ ...f, groupId: f.groupId === g.id ? null : g.id })}
             >
-              <span className="tag-dot" />
+              <GroupDot group={g} />
               <span className="text-text">{g.name}</span>
             </button>
           ))}

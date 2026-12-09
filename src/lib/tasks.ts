@@ -58,8 +58,22 @@ export const isOnAgenda = (t: Task, now = Date.now()) => !t.deletedAt && !isDone
 
 // ───────── ordem e grupos ─────────
 export function sortKey(t: Task): string {
-  return `${t.date ?? "9999-99-99"} ${t.startTime ?? "99:99"} ${t.createdAt}`;
+  // no mesmo dia, aniversário vem antes de tudo
+  return `${t.date ?? "9999-99-99"} ${isBirthday(t) ? "00" : "01"} ${t.startTime ?? "99:99"} ${t.createdAt}`;
 }
+
+// ───────── aniversários ─────────
+const fold = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase();
+/** aniversário: tipo "birthday" do Google ou "aniversário"/"niver" no título */
+export const isBirthday = (t: Pick<Task, "title" | "gcalEventType">) =>
+  t.gcalEventType === "birthday" || /(^|[^a-z])(aniversario|niver)([^a-z]|$)/.test(fold(t.title ?? ""));
+export const isBirthdayGroup = (g: { name: string } | null | undefined) => !!g && fold(g.name).trim() === "aniversario";
+/** só leitura no Google: aniversários nativos não podem ser editados nem apagados pela API */
+export const isGoogleReadOnly = (t: Pick<Task, "gcalEventType">) => !!t.gcalEventType && t.gcalEventType !== "default";
 
 export function byWhen(a: Task, b: Task) {
   return sortKey(a) < sortKey(b) ? -1 : 1;

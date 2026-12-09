@@ -10,7 +10,7 @@ import { calendarOf, defaultCalendar, knownCalendars, listCalendars, moveToCalen
 import { statusOf } from "@/lib/tasks";
 import { DeleteDialog } from "./DeleteDialog";
 import { DoneControls } from "./ItemBits";
-import { Field, Sheet } from "./ui";
+import { GroupDot, Field, Sheet } from "./ui";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 function toLocalInput(iso: string | null) {
@@ -103,7 +103,7 @@ export function TaskSheet() {
                     save({ groupId: next });
                   }}
                 >
-                  <span className="tag-dot" />
+                  <GroupDot group={g} />
                   <span className="text-text">{g.name}</span>
                 </button>
               );

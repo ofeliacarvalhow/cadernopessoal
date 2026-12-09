@@ -3,16 +3,18 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { timecode } from "@/lib/dates";
 import { useStore } from "@/lib/store";
+import { isBirthdayGroup } from "@/lib/tasks";
 import type { AreaId, Group } from "@/lib/types";
 
 export const AREAS: Array<{ id: AreaId; ch: string; name: string; hint: string }> = [
-  { id: "pauta", ch: "01", name: "Pauta", hint: "o que está para ir ao ar" },
+  { id: "pauta", ch: "01", name: "Roteiro", hint: "o que está para ir ao ar" },
   { id: "calendario", ch: "02", name: "Calendário", hint: "grade de programação" },
   { id: "agenda", ch: "03", name: "Google Agenda", hint: "link com a central" },
   { id: "arquivo", ch: "04", name: "Arquivo", hint: "o que já foi ao ar" },
   { id: "memorias", ch: "05", name: "Memórias", hint: "fotos do dia" },
   { id: "spotify", ch: "06", name: "Spotify", hint: "trilha sonora" },
   { id: "perfil", ch: "07", name: "Perfil", hint: "ficha da apresentadora" },
+  { id: "notas", ch: "08", name: "Bloco de notas", hint: "anotações livres" },
 ];
 
 export const SLOGAN = "Seu dia a dia filmado e gravado na frente de uma audiência ao vivo.";
@@ -48,11 +50,23 @@ export function Rec({ label = "REC", className = "" }: { label?: string; classNa
   );
 }
 
+/** marca do grupo: quadradinho da cor; aniversário ganha uma estrela */
+export function GroupDot({ group, size }: { group: Pick<Group, "name" | "color"> | null | undefined; size?: number }) {
+  if (group && isBirthdayGroup(group))
+    return (
+      <span className="bday-mark" style={{ color: group.color, fontSize: size ? size + 4 : undefined }} aria-label="aniversário">
+        ★
+      </span>
+    );
+  if (size) return <span className="shrink-0" style={{ width: size, height: size, background: group?.color ?? "transparent", border: group ? undefined : "1px dashed #5d6880" }} />;
+  return <span className="tag-dot" />;
+}
+
 export function GroupTag({ group, small }: { group: Group | null; small?: boolean }) {
   if (!group) return <span className="tag text-dim">sem grupo</span>;
   return (
     <span className={`tag ${small ? "!text-[10px] !px-1.5" : ""}`} style={{ color: group.color }}>
-      <span className="tag-dot" />
+      <GroupDot group={group} />
       <span className="text-text">{group.name}</span>
     </span>
   );
