@@ -22,9 +22,12 @@ export function GoogleBanner() {
             tentar de novo
           </button>
         )}
-        <button className="btn btn-sm btn-primary" onClick={() => reconnectGoogle()}>
-          Reconectar Google
-        </button>
+        {/* chave errada no servidor: reconectar não adianta, então o botão some */}
+        {code !== "invalid_client" && (
+          <button className="btn btn-sm btn-primary" onClick={() => reconnectGoogle()}>
+            Reconectar Google
+          </button>
+        )}
       </span>
     </div>
   );

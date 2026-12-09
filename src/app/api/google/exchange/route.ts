@@ -1,5 +1,6 @@
 import { json, userClient } from "@/lib/server";
 import { googleErrorMessage } from "@/lib/googleErrors";
+import { googleClient } from "@/lib/googleClient";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -9,8 +10,7 @@ export const dynamic = "force-dynamic";
  * por um refresh token novo e guarda no banco. O login do site não muda.
  */
 export async function POST(req: Request) {
-  const id = process.env.GOOGLE_CLIENT_ID;
-  const secret = process.env.GOOGLE_CLIENT_SECRET;
+  const { id, secret, secretHint } = googleClient();
   if (!id || !secret) return json({ error: "Faltam GOOGLE_CLIENT_ID e GOOGLE_CLIENT_SECRET na Vercel." }, 501);
   const ctx = await userClient(req);
   if (ctx instanceof Response) return ctx;
@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   });
   const body = (await r.json().catch(() => ({}))) as { error?: string; error_description?: string; access_token?: string; refresh_token?: string; expires_in?: number };
   if (!r.ok || !body.access_token) {
-    console.error("[google/exchange] Google recusou:", r.status, body.error ?? "(sem código)", body.error_description ?? "");
+    console.error("[google/exchange] Google recusou:", r.status, body.error ?? "(sem código)", body.error_description ?? "", body.error === "invalid_client" ? `| ${secretHint}` : "");
     return json({ error: googleErrorMessage(body.error, body.error_description).message, code: body.error ?? null }, 502);
   }
   if (body.refresh_token) {

@@ -15,7 +15,7 @@ export function googleErrorMessage(code?: string, description?: string): { messa
     case "invalid_client":
       return {
         message:
-          "O Google não reconheceu o cliente OAuth: GOOGLE_CLIENT_ID ou GOOGLE_CLIENT_SECRET na Vercel não batem com o cliente do Google Cloud. Corrija na Vercel e faça Redeploy.",
+          "O Google recusou a chave secreta do site (GOOGLE_CLIENT_SECRET na Vercel). Entrar de novo ou reconectar não resolve: copie a chave certa para a Vercel e faça Redeploy.",
         reconnect: false,
       };
     case "unauthorized_client":

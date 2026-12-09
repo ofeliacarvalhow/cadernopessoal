@@ -1,4 +1,5 @@
 import { json } from "@/lib/server";
+import { googleClient } from "@/lib/googleClient";
 
 export const dynamic = "force-dynamic";
 
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
  * O site usa para abrir o seletor de conta do Google Fotos sem pedir outra variável.
  */
 export async function GET() {
-  const clientId = process.env.GOOGLE_CLIENT_ID ?? "";
+  const clientId = googleClient().id;
   if (!clientId) return json({ error: "GOOGLE_CLIENT_ID não configurado." }, 404);
   return json({ clientId });
 }

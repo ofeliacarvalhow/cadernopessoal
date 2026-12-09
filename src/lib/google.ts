@@ -63,7 +63,8 @@ async function fetchToken(): Promise<string> {
   const body = await r.json().catch(() => ({}));
   if (!r.ok) {
     const reconnect = Boolean(body.reconnect) || r.status === 409 || r.status === 404;
-    link(reconnect ? "reconnect" : "error", body.error ?? "Não consegui falar com o Google.", body.code ?? null);
+    const shown = body.code === "invalid_client" && body.detail ? `${body.error} (${body.detail})` : body.error;
+    link(reconnect ? "reconnect" : "error", shown ?? "Não consegui falar com o Google.", body.code ?? null);
     throw new GoogleAuthError(body.error ?? "Não consegui falar com o Google.", reconnect);
   }
   remember(body.access_token, body.expires_in ?? 3600);
