@@ -481,46 +481,31 @@ function PickPanel({ pick, onCancel, onRetry, onClose }: { pick: NonNullable<Pic
   );
 }
 
+/** mosaico com todas as fotos do dia; clicar abre a foto inteira (e dali dá para editar e apagar) */
 function DayPhotos({ list }: { list: Photo[] }) {
   const urls = useStore((s) => s.urls);
-  const { updatePhoto, deletePhoto } = useStore.getState();
   const [view, setView] = useState<Photo | null>(null);
-  const [del, setDel] = useState<string | null>(null);
+  useEffect(() => {
+    useStore.getState().ensureUrls(list.map((p) => p.thumbPath));
+  }, [list]);
   return (
-    <div className="space-y-4">
-      {list.map((p) => (
-        <figure key={p.id}>
-          <button className="block w-full viewfinder bg-panel2" onClick={() => setView(p)}>
-            {urls[p.thumbPath] && (
+    <>
+      <div className="label mb-2">todas as fotos do dia · clique para ver inteira</div>
+      <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
+        {list.map((p) => (
+          <button key={p.id} onClick={() => setView(p)} className="group relative aspect-square bg-panel2 overflow-hidden border border-line hover:border-glow focus-visible:border-glow" aria-label={p.caption ? `Abrir: ${p.caption}` : "Abrir a foto"}>
+            {urls[p.thumbPath] ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={urls[p.thumbPath]} alt={p.caption || "foto"} className="w-full max-h-[320px] object-cover" />
+              <img src={urls[p.thumbPath]} alt={p.caption || "foto"} className="absolute inset-0 w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.04]" loading="lazy" />
+            ) : (
+              <span className="absolute inset-0 grid place-items-center label !text-[10px]">carregando…</span>
             )}
+            {p.caption && <span className="absolute left-0 right-0 bottom-0 px-1.5 py-1 bg-black/70 text-[11px] text-left truncate">{p.caption}</span>}
           </button>
-          <figcaption className="mt-2 space-y-2">
-            <input className="field !text-sm" placeholder="legenda" defaultValue={p.caption} onBlur={(e) => e.target.value !== p.caption && updatePhoto(p.id, { caption: e.target.value })} />
-            <div className="flex gap-2 items-center">
-              <input type="date" className="field !text-sm !min-h-[34px]" defaultValue={p.date} onChange={(e) => e.target.value && updatePhoto(p.id, { date: e.target.value })} aria-label="Mudar o dia" />
-              {del === p.id ? (
-                <>
-                  <button className="btn btn-sm btn-rec" onClick={() => deletePhoto(p.id)}>
-                    apagar
-                  </button>
-                  <button className="btn btn-sm" onClick={() => setDel(null)}>
-                    não
-                  </button>
-                </>
-              ) : (
-                <button className="btn btn-sm btn-ghost" onClick={() => setDel(p.id)} aria-label="Apagar foto">
-                  ✕
-                </button>
-              )}
-            </div>
-            <span className="label !text-[10px]">{p.source === "google" ? "do Google Fotos" : "enviada do aparelho"}</span>
-          </figcaption>
-        </figure>
-      ))}
-      {view && <PhotoViewer photo={view} onClose={() => setView(null)} />}
-    </div>
+        ))}
+      </div>
+      {view && <PhotoViewer photo={view} list={list} editable onClose={() => setView(null)} />}
+    </>
   );
 }
 

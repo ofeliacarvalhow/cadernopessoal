@@ -7,7 +7,7 @@ import { doneOnDay, doneTime, hhmm, onDay, statusOf, whenLabel } from "@/lib/tas
 import type { Photo } from "@/lib/types";
 import { QuickAdd } from "./QuickAdd";
 import { ColorPick, DoneControls, KindToggle } from "./ItemBits";
-import { Empty, Modal } from "./ui";
+import { Empty, Modal , Portal } from "./ui";
 
 /** dossiê do dia: o que estava marcado, o que foi feito e quando, fotos e anotação livre */
 export function DayDossier() {
@@ -152,33 +152,94 @@ export function DayBody({ date }: { date: string }) {
   );
 }
 
-export function PhotoViewer({ photo, onClose }: { photo: Photo; onClose: () => void }) {
+export function PhotoViewer({ photo, list, onClose, editable }: { photo: Photo; list?: Photo[]; onClose: () => void; editable?: boolean }) {
   const urls = useStore((s) => s.urls);
+  const photos = useStore((s) => s.photos);
+  const all = list && list.length ? list : [photo];
+  const [id, setId] = useState(photo.id);
+  const [del, setDel] = useState(false);
+  // a foto pode ter sido editada ou apagada: lê sempre a versão do store
+  const cur = photos.find((p) => p.id === id) ?? all.find((p) => p.id === id) ?? all[0];
+  const i = Math.max(0, all.findIndex((p) => p.id === cur.id));
+  const go = (k: number) => {
+    const n = all[(i + k + all.length) % all.length];
+    if (n) (setId(n.id), setDel(false));
+  };
   useEffect(() => {
-    useStore.getState().ensureUrls([photo.path]);
+    const want = [cur.path, all[(i + 1) % all.length]?.path, all[(i - 1 + all.length) % all.length]?.path].filter(Boolean) as string[];
+    useStore.getState().ensureUrls(want);
+  }, [cur.path, i]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      }
+      if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+      if (e.key === "Escape") (e.stopPropagation(), onClose());
+      else if (e.key === "ArrowRight") go(1);
+      else if (e.key === "ArrowLeft") go(-1);
     };
     window.addEventListener("keydown", k, true);
     return () => window.removeEventListener("keydown", k, true);
-  }, [photo.path, onClose]);
-  const src = urls[photo.path] ?? urls[photo.thumbPath];
+  });
+  const src = urls[cur.path] ?? urls[cur.thumbPath];
+  const { updatePhoto, deletePhoto } = useStore.getState();
   return (
-    <div className="fixed inset-0 z-[70] bg-black/95 flex flex-col" role="dialog" aria-modal="true">
-      <div className="flex items-center justify-between px-4 h-12 border-b border-line">
-        <span className="label">{photo.date.split("-").reverse().join("/")}</span>
-        <button className="btn btn-sm" onClick={onClose}>
-          fechar ✕
-        </button>
+    <Portal>
+      <div data-top-dialog className="fixed inset-0 z-[80] bg-black/95 flex flex-col" role="dialog" aria-modal="true" aria-label="Foto">
+        <div className="flex items-center justify-between gap-3 px-4 h-12 border-b border-line shrink-0">
+          <span className="label">
+            {cur.date.split("-").reverse().join("/")}
+            {all.length > 1 && ` · ${i + 1} de ${all.length}`}
+            {!urls[cur.path] && " · carregando a foto inteira…"}
+          </span>
+          <button className="btn btn-sm" onClick={onClose}>
+            fechar ✕
+          </button>
+        </div>
+        <div className="relative flex-1 min-h-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {src && <img key={cur.id} src={src} alt={cur.caption || "foto"} className="absolute inset-0 w-full h-full object-contain p-3" />}
+          {all.length > 1 && (
+            <>
+              <button className="absolute left-2 top-1/2 -translate-y-1/2 btn !px-3 !py-4 bg-black/60" onClick={() => go(-1)} aria-label="Foto anterior">
+                ◂
+              </button>
+              <button className="absolute right-2 top-1/2 -translate-y-1/2 btn !px-3 !py-4 bg-black/60" onClick={() => go(1)} aria-label="Próxima foto">
+                ▸
+              </button>
+            </>
+          )}
+        </div>
+        {editable ? (
+          <div className="shrink-0 border-t border-line px-4 py-3 flex flex-wrap items-center gap-2">
+            <input key={`c${cur.id}`} className="field !text-sm flex-1 min-w-[200px]" placeholder="legenda" defaultValue={cur.caption} onBlur={(e) => e.target.value !== cur.caption && updatePhoto(cur.id, { caption: e.target.value })} />
+            <input key={`d${cur.id}`} type="date" className="field !text-sm !w-auto" defaultValue={cur.date} onChange={(e) => e.target.value && updatePhoto(cur.id, { date: e.target.value })} aria-label="Mudar o dia" />
+            <span className="label !text-[10px]">{cur.source === "google" ? "do Google Fotos" : "enviada do aparelho"}</span>
+            {del ? (
+              <>
+                <button
+                  className="btn btn-sm btn-rec"
+                  onClick={async () => {
+                    const next = all.length > 1 ? all[(i + 1) % all.length] : null;
+                    await deletePhoto(cur.id);
+                    if (next && next.id !== cur.id) (setId(next.id), setDel(false));
+                    else onClose();
+                  }}
+                >
+                  apagar esta foto
+                </button>
+                <button className="btn btn-sm" onClick={() => setDel(false)}>
+                  não
+                </button>
+              </>
+            ) : (
+              <button className="btn btn-sm btn-ghost" onClick={() => setDel(true)}>
+                apagar
+              </button>
+            )}
+          </div>
+        ) : (
+          cur.caption && <p className="px-5 pb-6 pt-2 text-center text-ice">{cur.caption}</p>
+        )}
       </div>
-      <div className="flex-1 min-h-0 grid place-items-center p-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {src && <img src={src} alt={photo.caption || "foto"} className="max-w-full max-h-full object-contain" />}
-      </div>
-      {photo.caption && <p className="px-5 pb-6 pt-2 text-center text-ice">{photo.caption}</p>}
-    </div>
+    </Portal>
   );
 }

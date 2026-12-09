@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { timecode } from "@/lib/dates";
 import { useStore } from "@/lib/store";
 import { isBirthdayGroup } from "@/lib/tasks";
@@ -141,6 +142,7 @@ export function Sheet({
   }, [open, onClose]);
   if (!open) return null;
   return (
+    <Portal>
     <div className="fixed inset-0 z-[60] flex justify-end" role="dialog" aria-modal="true">
       <button aria-label="Fechar" className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" onClick={onClose} />
       <div
@@ -163,10 +165,18 @@ export function Sheet({
       </div>
       <style>{`@keyframes sheetin{from{transform:translateX(40px);opacity:0}to{transform:none;opacity:1}}`}</style>
     </div>
+    </Portal>
   );
 }
 
 /** janela no meio da tela (popup); no celular ocupa quase tudo */
+/** desenha no <body>: popups ficam acima da barra de música e das telas abertas */
+export function Portal({ children }: { children: ReactNode }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => setOn(true), []);
+  return on ? createPortal(children, document.body) : null;
+}
+
 export function Modal({
   onClose,
   title,
@@ -185,7 +195,8 @@ export function Modal({
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      // com uma foto aberta por cima, o Esc fecha só a foto
+      if (e.key === "Escape" && !document.querySelector("[data-top-dialog]")) {
         e.stopPropagation();
         onClose();
       }
@@ -196,6 +207,7 @@ export function Modal({
   }, [onClose]);
   const w = size === "sm" ? "sm:max-w-md" : size === "lg" ? "sm:max-w-4xl" : "sm:max-w-2xl";
   return (
+    <Portal>
     <div className="fixed inset-0 z-[65] grid place-items-center p-2 sm:p-6" role="dialog" aria-modal="true">
       <button aria-label="Fechar" className="absolute inset-0 bg-black/75 backdrop-blur-[2px]" onClick={onClose} />
       <div
@@ -219,6 +231,7 @@ export function Modal({
       </div>
       <style>{`@keyframes modalin{from{transform:scale(.97);opacity:0}to{transform:none;opacity:1}}`}</style>
     </div>
+    </Portal>
   );
 }
 
