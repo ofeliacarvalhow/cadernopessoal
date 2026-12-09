@@ -193,14 +193,32 @@ export function Memorias() {
   return (
     <div className="h-full flex flex-col min-h-0">
       <SectionTitle
-        kicker="CH 05 · fotos do dia · clique num dia para abrir"
-        title="Memórias"
+        kicker="CH 05 · memórias · fotos do dia · clique num dia para abrir"
+        title={<span className="capitalize">{title}</span>}
         right={
-          <div className="flex flex-wrap gap-2 items-center">
-            <button className="btn btn-primary" onClick={() => fromGoogle(null)} disabled={DEMO || busy} title={DEMO ? "Indisponível no modo demonstração" : undefined}>
+          <div className="flex flex-wrap gap-2 items-center justify-end">
+            <span className="flex gap-1.5">
+              <button className="btn btn-sm" onClick={() => move(-1)} aria-label="Anterior">
+                ◂
+              </button>
+              <button className="btn btn-sm" onClick={() => move(0)}>
+                hoje
+              </button>
+              <button className="btn btn-sm" onClick={() => move(1)} aria-label="Próximo">
+                ▸
+              </button>
+            </span>
+            <span className="flex gap-1.5">
+              {VIEWS.map((v) => (
+                <button key={v.id} className={`btn btn-sm ${view === v.id ? "btn-primary" : ""}`} onClick={() => setView(v.id)}>
+                  {v.label}
+                </button>
+              ))}
+            </span>
+            <button className="btn btn-sm btn-primary" onClick={() => fromGoogle(null)} disabled={DEMO || busy} title={DEMO ? "Indisponível no modo demonstração" : undefined}>
               escolher no Google Fotos
             </button>
-            <button className="btn" onClick={() => openFiles(null)}>
+            <button className="btn btn-sm" onClick={() => openFiles(null)}>
               enviar do aparelho
             </button>
             <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => onFiles(e.target.files)} />
@@ -246,28 +264,7 @@ export function Memorias() {
 
       {!day && panel(null)}
 
-      {/* ───── mês, semana, dia, ano ───── */}
-      <div className="mt-3 flex flex-wrap items-center gap-2 shrink-0">
-        <button className="btn btn-sm" onClick={() => move(-1)} aria-label="Anterior">
-          ◂
-        </button>
-        <button className="btn btn-sm" onClick={() => move(0)}>
-          hoje
-        </button>
-        <button className="btn btn-sm" onClick={() => move(1)} aria-label="Próximo">
-          ▸
-        </button>
-        <span className="display text-xl sm:text-2xl px-1 capitalize">{title}</span>
-        <span className="ml-auto flex gap-1.5">
-          {VIEWS.map((v) => (
-            <button key={v.id} className={`btn btn-sm ${view === v.id ? "btn-primary" : ""}`} onClick={() => setView(v.id)}>
-              {v.label}
-            </button>
-          ))}
-        </span>
-      </div>
-
-      <div className="mt-2 flex-1 min-h-0 overflow-auto lg:overflow-hidden">
+      <div className="mt-3 flex-1 min-h-0 overflow-auto">
         {view === "year" && (
           <YearMonths
             year={d0.getFullYear()}

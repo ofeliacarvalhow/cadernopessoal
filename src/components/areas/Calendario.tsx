@@ -177,7 +177,7 @@ export function Calendario() {
         }
       />
       {view === "year" && (
-        <div className="mt-3 flex-1 min-h-0 overflow-auto lg:overflow-hidden">
+        <div className="mt-3 flex-1 min-h-0 overflow-auto">
           <YearGrid year={year} />
         </div>
       )}

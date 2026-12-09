@@ -8,7 +8,7 @@ import { startNotepad, useNotepad } from "@/lib/notepad";
 import { byWhen, doneTime, isDone, isOnAgenda, onDay, pending, statusOf, whenLabel } from "@/lib/tasks";
 import type { AreaId } from "@/lib/types";
 import { PadStatus } from "./areas/Notas";
-import { AREAS, GroupDot, Rec, SLOGAN, Timecode, Wordmark } from "./ui";
+import { AREAS, Clock, GroupDot, Rec, SLOGAN, Timecode, Wordmark } from "./ui";
 
 type Register = (id: AreaId, el: HTMLElement | null) => void;
 
@@ -68,10 +68,7 @@ export function ControlRoom({ onOpen, registerMonitor }: { onOpen: (id: AreaId, 
             {/* relógio, "Você está no ar," e nome com a telinha: uma coluna centralizada no canto */}
             <span className="onair-block">
               <span className="onair-clock" aria-label="hora">
-                <span className="onair-ghost" aria-hidden>
-                  88:88:88:88
-                </span>
-                <Timecode className="onair-time" />
+                <Clock className="onair-time" />
               </span>
               <span className="onair-label">Você está no ar,</span>
               <button className="onair-who group" onClick={(e) => onOpen("perfil", e.currentTarget)} aria-label="Abrir o perfil">

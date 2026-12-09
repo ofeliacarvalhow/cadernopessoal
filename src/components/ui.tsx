@@ -31,6 +31,18 @@ export function Wordmark({ className = "", text = "MIRAVISION" }: { className?: 
 }
 
 /** relógio de transmissão que avança em quadros */
+/** relógio do canto: horas, minutos e segundos */
+export function Clock({ className = "" }: { className?: string }) {
+  const [t, setT] = useState("--:--:--");
+  useEffect(() => {
+    const tick = () => setT(timecode(new Date()).slice(0, 8));
+    tick();
+    const id = setInterval(tick, 250);
+    return () => clearInterval(id);
+  }, []);
+  return <span className={className}>{t}</span>;
+}
+
 export function Timecode({ className = "" }: { className?: string }) {
   const [t, setT] = useState("--:--:--:--");
   useEffect(() => {
@@ -88,7 +100,7 @@ export function Clapper({ className = "" }: { className?: string }) {
   );
 }
 
-export function SectionTitle({ kicker, title, right }: { kicker: string; title: string; right?: ReactNode }) {
+export function SectionTitle({ kicker, title, right }: { kicker: string; title: ReactNode; right?: ReactNode }) {
   return (
     <div className="flex items-end justify-between gap-4 flex-wrap">
       <div>
